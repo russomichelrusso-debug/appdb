@@ -425,7 +425,15 @@
       url = url || 'index.html';
       let app = null;
       try { if (window.opener && !window.opener.closed && window.opener.location.origin === location.origin) app = window.opener; } catch (e) { app = null; }
-      if (!app) { location.href = url; return; }
+      if (!app) {
+        // Aberta na mesma janela pelo app instalado (abrirPaginaDoApp): o "‹" volta pelo histórico, que
+        // costuma devolver o app como estava (sem recarregar); se não voltar, navega.
+        let veioDoApp = false;
+        try { veioDoApp = url === 'index.html' && history.length > 1 && new URL(document.referrer).origin === location.origin && /\/(index\.html)?$/.test(new URL(document.referrer).pathname); } catch (e) { veioDoApp = false; }
+        if (veioDoApp) { history.back(); setTimeout(() => { location.href = url; }, 600); return; }
+        location.href = url;
+        return;
+      }
       try {
         if (url !== 'index.html') app.location.href = new URL(url, location.href).href;
         app.focus();

@@ -19277,7 +19277,7 @@
       function abrirProdutosComprados(cliente) {
         if (!cliente) return;
         const params = new URLSearchParams({ cliente: cliente.id, nome: cliente.nome });
-        window.open(`curva-abc.html?${params}`, '_blank');
+        abrirPaginaDoApp(`curva-abc.html?${params}`);
       }
 
       // Busca o status de classificatório (ao vivo, mesma rota da ficha
@@ -19549,7 +19549,17 @@
       // pedido/levantamento em andamento aqui.
       function abrirFichaCnpjCliente(cliente) {
         if (!cliente) return;
-        window.open(urlFichaCnpj(cliente), '_blank');
+        abrirPaginaDoApp(urlFichaCnpj(cliente));
+      }
+      // Ficha/Histórico do cliente (12/2026, print do usuário): no app instalado, a aba nova do
+      // window.open é uma aba do Chrome, com a barra vermelha de endereço e o ✕ no topo. Instalado, abre
+      // na mesma janela (sem barra): o orçamento e o levantamento estão guardados no aparelho e o "‹" da
+      // página volta pelo histórico (irProApp). Com levantamento não salvo, aba nova como antes (a mesma
+      // janela pediria "Sair do site?"). No navegador, aba nova como antes.
+      function abrirPaginaDoApp(url) {
+        const instalado = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+        if (instalado && !hasUnsavedLevantamento()) location.href = url;
+        else window.open(url, '_blank');
       }
 
       // ---------------- WhatsApp do comprador ----------------
