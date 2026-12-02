@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const { pool } = require('../db');
 const { generateToken, hashToken, verificarGoogleIdToken } = require('../auth-utils');
-const { requireAuth, esquecerSessao, esquecerSessoesDoUsuario, consultarSessao, responderOcupado } = require('../middleware/auth');
+const { requireAuth, esquecerSessao, esquecerSessoesDoUsuario, consultarSessao, responderOcupado, renovarSessao,
+  SESSAO_INATIVIDADE_DIAS } = require('../middleware/auth');
 const { validarIdInteiro } = require('../middleware/validarId');
 
 router.param('id', validarIdInteiro);
@@ -12,10 +13,10 @@ router.param('id', validarIdInteiro);
 // no futuro, sem precisar reeditar os dois lados (front e back) juntos.
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '587215783588-g9nrt4mq8onu12qkj4r8h4ao307478i4.apps.googleusercontent.com';
 
-// Sessão de login já fica "lembrada" por padrão - não depende mais de senha
-// pra ser considerada segura, então não faz sentido pedir login de novo com
-// frequência (a conta Google é quem garante a identidade).
-const DURACAO_SESSAO_DIAS = 90;
+// Sessão de login fica "lembrada": vence depois de SESSAO_INATIVIDADE_DIAS (30) sem
+// uso, e cada uso empurra o prazo (middleware/auth.js, renovarSessao). Até 12/2026
+// era fixa em 90 dias, sem renovar.
+const DURACAO_SESSAO_DIAS = SESSAO_INATIVIDADE_DIAS;
 
 // Login único, via "Entrar com Google" (ID token do Google Identity Services).
 // Se ainda não existe NENHUM usuário cadastrado, a conta do e-mail de ADMIN_EMAIL
@@ -125,6 +126,7 @@ router.get('/me', async (req, res) => {
     // requisições com o mesmo token dividem uma consulta só
     const linha = await consultarSessao(hashToken(token));
     if (!linha) return res.status(401).json({ erro: 'Sessão expirada ou inválida.' });
+    renovarSessao(hashToken(token), linha.expira_em);
     const { expira_em, ...usuario } = linha;
     res.json(usuario);
   } catch (e) {
@@ -146,6 +148,23 @@ router.post('/logout', async (req, res) => {
   } catch (e) {
     console.error(e);
     res.status(500).json({ erro: 'Erro ao sair.' });
+  }
+});
+
+// "Sair de todos os aparelhos" (auditoria de segurança 12/2026): celular perdido ou
+// token copiado - apaga todas as sessões de quem pediu (inclusive a deste aparelho)
+// e os avisos no celular delas. O admin desativa um vendedor por PATCH /usuarios/:id.
+router.post('/logout-todos', requireAuth, async (req, res) => {
+  try {
+    esquecerSessoesDoUsuario(req.usuario.id);
+    const r = await pool.query('DELETE FROM sessoes WHERE usuario_id = $1', [req.usuario.id]);
+    esquecerSessoesDoUsuario(req.usuario.id); // de novo: requisição que conferiu entre os dois não fica guardada
+    await pool.query('DELETE FROM push_inscricoes WHERE usuario_id = $1', [req.usuario.id]);
+    console.log(`Saiu de todos os aparelhos: ${req.usuario.email} (${r.rowCount} sessões)`);
+    res.json({ ok: true, sessoes: r.rowCount });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ erro: 'Erro ao sair dos aparelhos.' });
   }
 });
 

@@ -2313,6 +2313,11 @@ async function query(sql, params = []) {
     if (u && s.includes('AND U.ATIVO') && u.ativo === false) return { rows: [] };
     return { rows: u ? [{ id: u.id, nome: u.nome, email: u.email, is_admin: u.is_admin, telefone: u.telefone ?? null, expira_em: new Date(sessao.expira_em) }] : [] };
   }
+  if (s.includes('/* SESSAO:RENOVAR */')) {
+    const se = sessoes.find(x => x.token === params[0] && new Date(x.expira_em) > new Date());
+    if (se) se.expira_em = new Date(Date.now() + Number(params[1]) * 24 * 60 * 60 * 1000).toISOString();
+    return { rows: [], rowCount: se ? 1 : 0 };
+  }
   if (s.includes('DELETE FROM SESSOES WHERE USUARIO_ID')) {
     const antes = sessoes.length;
     sessoes = sessoes.filter(se => se.usuario_id != params[0]);

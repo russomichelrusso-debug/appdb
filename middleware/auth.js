@@ -43,6 +43,28 @@ const SESSAO_CONSULTAS_MAX = (() => {
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 4;
 })();
 const SESSAO_FILA_MAX = 200;
+
+// Sessão vence depois de N dias SEM USO (auditoria de segurança 12/2026: era fixa em 90 dias, e um aparelho perdido
+// ou um token copiado valia 3 meses). Cada uso empurra o vencimento pra agora + N dias, no máximo 1 gravação por dia
+// por sessão; quem abre o app toda semana não precisa entrar de novo. SESSAO_INATIVIDADE_DIAS no Render troca.
+const SESSAO_INATIVIDADE_DIAS = (() => {
+  const n = Number(process.env.SESSAO_INATIVIDADE_DIAS);
+  return Number.isFinite(n) && n >= 1 && n <= 365 ? Math.floor(n) : 30;
+})();
+const DIA_MS = 24 * 60 * 60 * 1000;
+const renovando = new Set();
+// Sem await de propósito: a renovação não segura a resposta. Também encurta a sessão de 90 dias criada antes da troca
+// (vencimento além de agora + N dias) - a que ninguém usa mais vence na data antiga.
+function renovarSessao(hash, expiraEm) {
+  const expira = new Date(expiraEm).getTime();
+  const alvo = Date.now() + SESSAO_INATIVIDADE_DIAS * DIA_MS;
+  if (!Number.isFinite(expira) || (expira > alvo - DIA_MS && expira <= alvo + 60000) || renovando.has(hash)) return;
+  renovando.add(hash);
+  pool.query(`/* sessao:renovar */ UPDATE sessoes SET expira_em = now() + ($2 || ' days')::interval
+       WHERE token = $1 AND expira_em > now()`, [hash, SESSAO_INATIVIDADE_DIAS])
+    .catch((e) => console.error('Renovar sessão:', e.message))
+    .finally(() => renovando.delete(hash));
+}
 const SQL_SESSAO = `SELECT u.id, u.nome, u.email, u.is_admin, u.telefone, s.expira_em FROM sessoes s
        JOIN usuarios u ON u.id = s.usuario_id
        WHERE s.token = $1 AND s.expira_em > now() AND u.ativo`;
@@ -102,6 +124,7 @@ async function requireAuth(req, res, next) {
   try {
     const linha = await consultarSessao(hash);
     if (!linha) return res.status(401).json({ erro: 'Sessão expirada ou inválida — faça login novamente.' });
+    renovarSessao(hash, linha.expira_em);
     const { expira_em, telefone, ...usuario } = linha; // o telefone é só do /auth/me (não fica na memória)
     if (SESSAO_CACHE_MS > 0) {
       const expira = new Date(expira_em).getTime();
@@ -118,4 +141,5 @@ async function requireAuth(req, res, next) {
   }
 }
 
-module.exports = { requireAuth, esquecerSessao, esquecerSessoesDoUsuario, consultarSessao, responderOcupado, SESSAO_CONSULTAS_MAX, SESSAO_FILA_MAX };
+module.exports = { requireAuth, esquecerSessao, esquecerSessoesDoUsuario, consultarSessao, responderOcupado, renovarSessao,
+  SESSAO_CONSULTAS_MAX, SESSAO_FILA_MAX, SESSAO_INATIVIDADE_DIAS };

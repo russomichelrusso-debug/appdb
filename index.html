@@ -14447,6 +14447,9 @@
             <button class="restoreBtn" id="telaAcesaBtn" style="margin-top:8px;">Manter a tela acesa</button>
             <p class="ap-hint" id="telaAcesaHint" style="margin:6px 0 0;"></p>
             <button class="restoreBtn btnDanger" id="logoutBtn" style="margin-top:8px;">Sair (logout)</button>
+            <button class="restoreBtn btnDanger" id="logoutTodosBtn" style="margin-top:8px;">Sair de todos os aparelhos</button>
+            <p class="ap-hint" style="margin:6px 0 0;">Celular perdido ou trocado: encerra o login em todos os aparelhos, este
+              inclusive. O login também vence sozinho depois de 30 dias sem abrir o app.</p>
           </div>
         </details>
           <button class="fileBtn" id="apSyncAgoraBtn" style="margin-top:12px;">Sincronizar agora</button>
@@ -26128,7 +26131,8 @@
           showToast('Configuração salva');
           verificarESincronizarTudo(true);
         });
-        document.getElementById('logoutBtn').addEventListener('click', logout);
+        document.getElementById('logoutBtn').addEventListener('click', () => logout());
+        document.getElementById('logoutTodosBtn').addEventListener('click', sairDeTodosOsAparelhos);
 
         document.getElementById('exportPedidosBtn').addEventListener('click', exportPedidosPorPeriodo);
         document.getElementById('addUserToggleBtn').addEventListener('click', () => {
@@ -39289,8 +39293,20 @@
           btn.classList.add('hidden');
         }
       }
-      async function logout() {
-        if (!await askConfirm('Sair do app?')) return;
+      // Celular perdido/trocado: o servidor apaga todas as sessões do usuário; depois limpa
+      // este aparelho como no "Sair" (precisa de internet: sem ela, nada é apagado no servidor)
+      async function sairDeTodosOsAparelhos() {
+        if (!await askConfirm('Sair de todos os aparelhos? O login acaba em todos os celulares, tablets e computadores, este inclusive. Pra voltar, entre de novo com o Google.', 'Sair de todos')) return;
+        try {
+          await apiFetch('/api/auth/logout-todos', { method: 'POST' });
+        } catch (e) {
+          showToast(e && e.message ? e.message : 'Sem internet: não deu pra sair dos outros aparelhos. Tente de novo com sinal.', 'erro');
+          return;
+        }
+        await logout({ semPerguntar: true });
+      }
+      async function logout(opcoes = {}) {
+        if (!opcoes.semPerguntar && !await askConfirm('Sair do app?')) return;
         // aparelho deslogado não continua recebendo os avisos no celular
         const inscricaoPush = await inscricaoPushAtual();
         if (inscricaoPush) {

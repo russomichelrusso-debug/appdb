@@ -358,8 +358,13 @@ no `git add`, mas **o upload pelo site do GitHub passa por cima dele**.
     molde: script só da página e do login do Google, `object-src 'none'`, `base-uri 'self'`. O teste confere toda página. Página
     nova separada leva a CSP no `<head>`, antes do 1º `<script>`.
   - API sem `X-Powered-By`, com `Strict-Transport-Security` e `Referrer-Policy: no-referrer` (`server.js`).
-  - Ficaram em aberto: sessão de 90 dias no `localStorage` (sem "sair de todos os aparelhos") e registro de quem trocou foto/preço
-    fora do `import_log`. Já em ordem na auditoria: SQL com parâmetros, login Google com `aud`/e-mail verificado, CORS restrito em
+  - **Sessão vence por falta de uso** (item 3, pedido seguinte do usuário): era fixa em 90 dias; agora vence depois de **30 dias sem
+    uso** (`SESSAO_INATIVIDADE_DIAS`, `middleware/auth.js`) e cada uso empurra o prazo (`renovarSessao`, no `requireAuth` e no
+    `/auth/me`, sem segurar a resposta, no máximo 1 gravação por dia por sessão; a de 90 dias criada antes encurta no 1º uso).
+    Painel › Conta › **"Sair de todos os aparelhos"** (`POST /api/auth/logout-todos`): apaga todas as sessões e os avisos no celular
+    de quem pediu e limpa este aparelho como o "Sair"; sem internet não faz nada (avisa). O token continua no `localStorage`: cookie
+    `HttpOnly` não serve (app no GitHub Pages, API no Render: cookie de outro site, que o celular bloqueia).
+  - Ficou em aberto: registro de quem trocou foto/preço fora do `import_log`. Já em ordem na auditoria: SQL com parâmetros, login Google com `aud`/e-mail verificado, CORS restrito em
     produção (`ALLOWED_ORIGINS` está definida no Render), `npm audit` sem vulnerabilidade, SRI nas CDNs, SSRF só pra hosts fixos.
 - Atalhos de produtividade pro vendedor: botão "Produtos comprados" (pula direto pra Curva ABC já
   filtrada no cliente), botão de adicionar direto ao orçamento a partir da Curva ABC, correção da

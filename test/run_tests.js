@@ -6033,6 +6033,42 @@ async function main() {
     res = await req('POST', '/api/auth/logout');
     assert(res.status === 200, `logout sem token não quebra: ${res.status}`);
 
+    // sessão vence por falta de uso (auditoria de segurança 12/2026): o uso empurra o prazo pra agora + 30 dias,
+    // e a sessão antiga de 90 dias encurta no 1º uso; "Sair de todos os aparelhos" apaga todas as do usuário
+    {
+      const DIA = 24 * 60 * 60 * 1000;
+      const diasRestantes = (tok) => (new Date(mockDb.__getSessoes().find(se => se.token === hashToken(tok)).expira_em).getTime() - Date.now()) / DIA;
+      const tokPerto = generateToken();
+      const tokVelha = generateToken();
+      await mockDb.pool.query('INSERT INTO sessoes (token, usuario_id, expira_em) VALUES ($1, $2, $3)', [hashToken(tokPerto), vend.id, '2']);
+      await mockDb.pool.query('INSERT INTO sessoes (token, usuario_id, expira_em) VALUES ($1, $2, $3)', [hashToken(tokVelha), vend.id, '90']);
+      authToken = tokPerto;
+      const rPerto = await req('GET', '/api/auth/me');
+      authToken = tokVelha;
+      const rVelha = await req('GET', '/api/levantamentos/rascunho');
+      await new Promise(r => setTimeout(r, 30));
+      const [dPerto, dVelha] = [diasRestantes(tokPerto), diasRestantes(tokVelha)];
+      assert(rPerto.status === 200 && rVelha.status === 404 && dPerto > 29.9 && dPerto <= 30.01 && dVelha > 29.9 && dVelha <= 30.01,
+        `sessão: o uso renova pra 30 dias e a de 90 encurta: ${dPerto.toFixed(2)} ${dVelha.toFixed(2)}`);
+      const nRenovar = () => mockDb.__queryLog.filter(q => /sessao:renovar/.test(q.sql)).length;
+      const antesRenovar = nRenovar();
+      authToken = tokPerto;
+      await req('GET', '/api/auth/me');
+      await new Promise(r => setTimeout(r, 30));
+      assert(nRenovar() === antesRenovar, 'sessão: recém-renovada não grava de novo');
+      authToken = tokVelha;
+      res = await req('POST', '/api/auth/logout-todos');
+      const depoisVelha = await req('GET', '/api/auth/me');
+      authToken = tokPerto;
+      const depoisPerto = await req('GET', '/api/auth/me');
+      assert(res.status === 200 && res.body.sessoes >= 2 && depoisVelha.status === 401 && depoisPerto.status === 401
+        && !mockDb.__getSessoes().some(se => se.usuario_id === vend.id),
+        `sair de todos os aparelhos: nenhuma sessão do usuário sobra (${res.status} ${JSON.stringify(res.body)} ${depoisVelha.status} ${depoisPerto.status})`);
+      authToken = '';
+      res = await req('POST', '/api/auth/logout-todos');
+      assert(res.status === 401, `sair de todos sem login: 401 (${res.status})`);
+    }
+
     // sessão em memória (middleware/auth.js, 11/2026): a 2ª requisição não consulta o banco; logout e desativar valem na hora
     {
       const consultasDeSessao = () => mockDb.__queryLog.filter(q => /FROM sessoes s/i.test(q.sql) && /JOIN usuarios u/i.test(q.sql)).length;
