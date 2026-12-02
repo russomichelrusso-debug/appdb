@@ -51,6 +51,9 @@ function planilhaParaLinhas(sheet) {
   return XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null, raw: true });
 }
 
+// Erro de formato da planilha com mensagem escrita pra quem importa (vai pra tela).
+class ErroPlanilha extends Error {}
+
 function converterPlanilha(buffer) {
   // cellStyles/cellHTML/cellFormula desligados: sem isso, o SheetJS guarda
   // formatação e fórmula de cada célula junto do valor - com ~250 colunas x
@@ -64,7 +67,7 @@ function converterPlanilha(buffer) {
   const wsTrib = wb.Sheets['TRIBUTAÇÃO'];
   const wsPrec = wb.Sheets['PRECIFICAÇÃO'];
   if (!wsRef || !wsTrib || !wsPrec) {
-    throw new Error('Planilha não tem as abas esperadas (Referência Estados, TRIBUTAÇÃO, PRECIFICAÇÃO). Confira se é o arquivo certo.');
+    throw new ErroPlanilha('Planilha não tem as abas esperadas (Referência Estados, TRIBUTAÇÃO, PRECIFICAÇÃO). Confira se é o arquivo certo.');
   }
 
   // estado -> coluna de %ST dentro de TRIBUTAÇÃO (1-based, coluna H da tabela de referência)
@@ -78,7 +81,7 @@ function converterPlanilha(buffer) {
     estadosColunas[uf] = { colSt: row[7] };
   }
   if (Object.keys(estadosColunas).length < 5) {
-    throw new Error('Não encontrei os 5 estados esperados (MG,RJ,PR,SC,RS) na aba "Referência Estados". A planilha pode ter mudado de formato.');
+    throw new ErroPlanilha('Não encontrei os 5 estados esperados (MG,RJ,PR,SC,RS) na aba "Referência Estados". A planilha pode ter mudado de formato.');
   }
   // índice 0-based de %ST por estado exato, calculado uma vez só (evita
   // reabrir esse cálculo pra cada uma das ~1800 linhas de produto abaixo)
@@ -206,7 +209,11 @@ async function importarCatalogoPrecos(buffer, usuario, opcoes = {}) {
     produtos = converterPlanilha(buffer);
   } catch (e) {
     console.error('Erro ao converter planilha:', e);
-    return { status: 400, json: { erro: 'Erro ao ler a planilha: ' + e.message } };
+    // só a nossa mensagem (aba/estado faltando) vai pra tela; erro de dentro do leitor de planilha
+    // fica no log (auditoria de segurança 12/2026: o texto cru do SheetJS ia pro app)
+    const msg = e instanceof ErroPlanilha ? e.message
+      : 'O arquivo não pôde ser lido como planilha .xlsx. Confira se é a LISTA PADRÃO original (sem abrir e salvar em outro programa).';
+    return { status: 400, json: { erro: 'Erro ao ler a planilha: ' + msg } };
   }
 
   if (produtos.length === 0) {

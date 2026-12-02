@@ -371,7 +371,11 @@ no `git add`, mas **o upload pelo site do GitHub passa por cima dele**.
     login) registra por `res.locals.registro`. **Rota nova que altere dado de todos = uma linha a mais em `REGRAS`.** Painel ›
     "Registro de alterações" (só admin, `GET /api/auth/registro`). O mesmo middleware escreve `[negado] 403 POST /api/... u=5` no log
     do Render pra 403, 429 e 401 com token (caminho sem id, como o `[lenta]`), e o login recusado (não cadastrado/desativado) também
-    vai pro log. O `import_log` continua (o aviso de cancelamento de saldo depende dele). Já em ordem na auditoria: SQL com parâmetros, login Google com `aud`/e-mail verificado, CORS restrito em
+    vai pro log. O `import_log` continua (o aviso de cancelamento de saldo depende dele).
+  - **Item 6:** a importação da Lista de Preços só mostra a mensagem escrita por nós (`ErroPlanilha`: aba ou estado faltando); erro de
+    dentro do leitor de planilha vira "não pôde ser lido como planilha .xlsx" e o detalhe fica no log. A inscrição de avisos no
+    celular (`push/inscrever`) com um endereço que já é de outro usuário só troca de dono com as **mesmas chaves** (o mesmo aparelho,
+    outro login); senão 409 - antes, quem soubesse o endereço de um aparelho tomava os avisos dele. Já em ordem na auditoria: SQL com parâmetros, login Google com `aud`/e-mail verificado, CORS restrito em
     produção (`ALLOWED_ORIGINS` está definida no Render), `npm audit` sem vulnerabilidade, SRI nas CDNs, SSRF só pra hosts fixos.
 - Atalhos de produtividade pro vendedor: botão "Produtos comprados" (pula direto pra Curva ABC já
   filtrada no cliente), botão de adicionar direto ao orçamento a partir da Curva ABC, correção da

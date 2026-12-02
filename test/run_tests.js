@@ -3396,6 +3396,22 @@ async function main() {
   res = await req('POST', '/api/novidades/push/inscrever', { endpoint: 'https://fcm.googleapis.com/fcm/send/aparelho1', keys: { p256dh: 'BPchave-1_x', auth: 'auth1' } });
   const res2 = await req('POST', '/api/novidades/push/inscrever', { endpoint: 'https://fcm.googleapis.com/fcm/send/morta', keys: { p256dh: 'BPchave2', auth: 'auth2' } });
   assert(res.status === 200 && res2.status === 200 && mockDb.__getPushInscricoes().length === 2, 'push: aparelho ativa os avisos');
+  {
+    // auditoria de segurança 12/2026: outro usuário não toma a inscrição só sabendo o endereço; com as mesmas chaves
+    // (o mesmo aparelho, outro login) troca de dono
+    const tokDono = authToken;
+    authToken = tokenNaoAdmin;
+    const roubo = await req('POST', '/api/novidades/push/inscrever', { endpoint: 'https://fcm.googleapis.com/fcm/send/aparelho1', keys: { p256dh: 'BPoutra', auth: 'outra' } });
+    const dono = mockDb.__getPushInscricoes().find(i => i.endpoint.endsWith('/aparelho1'));
+    const donoAntes = dono.usuario_id;
+    const mesmoAparelho = await req('POST', '/api/novidades/push/inscrever', { endpoint: 'https://fcm.googleapis.com/fcm/send/aparelho1', keys: { p256dh: 'BPchave-1_x', auth: 'auth1' } });
+    const donoDepois = dono.usuario_id;
+    authToken = tokDono;
+    await req('POST', '/api/novidades/push/inscrever', { endpoint: 'https://fcm.googleapis.com/fcm/send/aparelho1', keys: { p256dh: 'BPchave-1_x', auth: 'auth1' } });
+    assert(roubo.status === 409 && donoAntes !== criadoNaoAdmin.rows[0].id && dono.p256dh === 'BPchave-1_x'
+      && mesmoAparelho.status === 200 && donoDepois === criadoNaoAdmin.rows[0].id,
+      `push: inscrição de outro só troca de dono com as mesmas chaves (${roubo.status} ${mesmoAparelho.status})`);
+  }
   await new Promise(r => setTimeout(r, 50));
   webPushEnviados.length = 0;
   {
@@ -3558,6 +3574,18 @@ async function main() {
       && prods.find(p => p.codigo_sku === '60863').nome === 'DISCO DE CORTE DIAMANTADO TURBO PORCELANATO 110 mm',
       `importação da Lista de Preços cria em produtos só os códigos novos: ${JSON.stringify(res.body.resultado)}`);
     // Painel (manual): continua substituindo o catálogo inteiro, sem trava
+    {
+      // erro de dentro do leitor de planilha não vai cru pra tela; o nosso (aba faltando) vai
+      const XLSXt = require('@e965/xlsx');
+      const wbOutro = XLSXt.utils.book_new();
+      XLSXt.utils.book_append_sheet(wbOutro, XLSXt.utils.aoa_to_sheet([['a']]), 'Outra');
+      const semAbas = await req('POST', '/api/catalogo-precos/importar', { arquivoBase64: XLSXt.write(wbOutro, { type: 'buffer', bookType: 'xlsx' }).toString('base64') });
+      const zipQuebrado = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(64, 7)]);
+      const quebrado = await req('POST', '/api/catalogo-precos/importar', { arquivoBase64: zipQuebrado.toString('base64') });
+      assert(semAbas.status === 400 && /abas esperadas/.test(semAbas.body.erro) && quebrado.status === 400
+        && /não pôde ser lido como planilha/.test(quebrado.body.erro),
+        `Lista de Preços: mensagem nossa vai pra tela, a do leitor não: ${semAbas.body && semAbas.body.erro} | ${quebrado.body && quebrado.body.erro}`);
+    }
     res = await req('POST', '/api/catalogo-precos/importar', { arquivoBase64: listaPrecos(['CAT05'], 40).toString('base64') });
     assert(res.status === 200 && res.body.produtosRemovidos === 18 && mockDb.__getCatalogoPrecos().length === 1,
       `importação manual da Lista de Preços pelo Painel continua sem a trava dos 5%: ${JSON.stringify(res.body)}`);

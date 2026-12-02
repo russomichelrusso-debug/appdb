@@ -560,9 +560,15 @@ async function query(sql, params = []) {
   }
   if (s.includes('/* PUSH:INSCREVER */')) {
     const atual = pushInscricoes.find(i => i.endpoint === params[1]);
-    if (atual) Object.assign(atual, { usuario_id: params[0], p256dh: params[2], auth: params[3] });
-    else pushInscricoes.push({ id: nextPushId++, usuario_id: params[0], endpoint: params[1], p256dh: params[2], auth: params[3] });
-    return { rows: [] };
+    if (atual) {
+      // mesmo WHERE do ON CONFLICT: só troca de dono com as mesmas chaves
+      if (atual.usuario_id !== params[0] && !(atual.p256dh === params[2] && atual.auth === params[3])) return { rows: [] };
+      Object.assign(atual, { usuario_id: params[0], p256dh: params[2], auth: params[3] });
+      return { rows: [{ id: atual.id }] };
+    }
+    const nova = { id: nextPushId++, usuario_id: params[0], endpoint: params[1], p256dh: params[2], auth: params[3] };
+    pushInscricoes.push(nova);
+    return { rows: [{ id: nova.id }] };
   }
   if (s.includes('/* PUSH:CANCELAR */')) {
     const antes = pushInscricoes.length;

@@ -65,11 +65,17 @@ router.post('/push/inscrever', async (req, res) => {
     if (!pushConfigurado()) return res.status(503).json({ erro: 'Avisos no celular ainda não estão configurados no servidor.' });
     const insc = inscricaoDoCorpo(req.body);
     if (!insc) return res.status(400).json({ erro: 'Inscrição de aviso inválida.' });
-    await pool.query(
+    // Endereço já inscrito: só troca de dono com as mesmas chaves (mesmo aparelho, outro login). Antes,
+    // quem soubesse só o endereço de um aparelho tomava os avisos dele (auditoria de segurança 12/2026).
+    const r = await pool.query(
       `/* push:inscrever */
        INSERT INTO push_inscricoes (usuario_id, endpoint, p256dh, auth) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (endpoint) DO UPDATE SET usuario_id = EXCLUDED.usuario_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth`,
+       ON CONFLICT (endpoint) DO UPDATE SET usuario_id = EXCLUDED.usuario_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth
+       WHERE push_inscricoes.usuario_id = EXCLUDED.usuario_id
+          OR (push_inscricoes.p256dh = EXCLUDED.p256dh AND push_inscricoes.auth = EXCLUDED.auth)
+       RETURNING id`,
       [req.usuario.id, insc.endpoint, insc.p256dh, insc.auth]);
+    if (r.rows.length === 0) return res.status(409).json({ erro: 'Este aparelho já recebe os avisos de outra conta — desative lá antes.' });
     res.json({ ok: true });
   } catch (e) {
     console.error(e);
