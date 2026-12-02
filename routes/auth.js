@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const { pool } = require('../db');
 const { generateToken, hashToken, verificarGoogleIdToken } = require('../auth-utils');
-const { requireAuth, esquecerSessao, esquecerSessoesDoUsuario, consultarSessao, responderOcupado } = require('../middleware/auth');
+const { requireAuth, esquecerSessao, esquecerSessoesDoUsuario, consultarSessao, responderOcupado, renovarSessao,
+  SESSAO_INATIVIDADE_DIAS } = require('../middleware/auth');
 const { validarIdInteiro } = require('../middleware/validarId');
 
 router.param('id', validarIdInteiro);
@@ -12,10 +13,16 @@ router.param('id', validarIdInteiro);
 // no futuro, sem precisar reeditar os dois lados (front e back) juntos.
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '587215783588-g9nrt4mq8onu12qkj4r8h4ao307478i4.apps.googleusercontent.com';
 
-// Sessão de login já fica "lembrada" por padrão - não depende mais de senha
-// pra ser considerada segura, então não faz sentido pedir login de novo com
-// frequência (a conta Google é quem garante a identidade).
-const DURACAO_SESSAO_DIAS = 90;
+// Sessão de login fica "lembrada": vence depois de SESSAO_INATIVIDADE_DIAS (30) sem
+// uso, e cada uso empurra o prazo (middleware/auth.js, renovarSessao). Até 12/2026
+// era fixa em 90 dias, sem renovar.
+const DURACAO_SESSAO_DIAS = SESSAO_INATIVIDADE_DIAS;
+
+// "ru***@gmail.com": login recusado vai pro log do Render sem o e-mail inteiro de quem não é da equipe
+function emailMascarado(email) {
+  const [nome, dominio] = String(email || '').split('@');
+  return `${(nome || '').slice(0, 2)}***@${dominio || '?'}`;
+}
 
 // Login único, via "Entrar com Google" (ID token do Google Identity Services).
 // Se ainda não existe NENHUM usuário cadastrado, a conta do e-mail de ADMIN_EMAIL
@@ -79,12 +86,14 @@ router.post('/google', async (req, res) => {
         : await client.query('SELECT id, nome, email, is_admin, google_sub, ativo, telefone FROM usuarios WHERE email = $1 AND google_sub IS NULL', [google.email]);
       if (existente.rows.length === 0) {
         await client.query('ROLLBACK');
+        console.warn(`Login recusado (não cadastrado): ${emailMascarado(google.email)}`);
         return res.status(403).json({ erro: 'Esse e-mail do Google não está cadastrado — peça pra um administrador te cadastrar antes.' });
       }
       usuario = existente.rows[0];
       // vendedor que saiu: desativado pelo admin (o histórico dele continua), não entra mais
       if (usuario.ativo === false) {
         await client.query('ROLLBACK');
+        console.warn(`Login recusado (desativado): ${emailMascarado(google.email)}`);
         return res.status(403).json({ erro: 'Seu acesso foi desativado — fale com o administrador.' });
       }
       if (!usuario.google_sub) {
@@ -125,6 +134,7 @@ router.get('/me', async (req, res) => {
     // requisições com o mesmo token dividem uma consulta só
     const linha = await consultarSessao(hashToken(token));
     if (!linha) return res.status(401).json({ erro: 'Sessão expirada ou inválida.' });
+    renovarSessao(hashToken(token), linha.expira_em);
     const { expira_em, ...usuario } = linha;
     res.json(usuario);
   } catch (e) {
@@ -146,6 +156,43 @@ router.post('/logout', async (req, res) => {
   } catch (e) {
     console.error(e);
     res.status(500).json({ erro: 'Erro ao sair.' });
+  }
+});
+
+// "Sair de todos os aparelhos" (auditoria de segurança 12/2026): celular perdido ou
+// token copiado - apaga todas as sessões de quem pediu (inclusive a deste aparelho)
+// e os avisos no celular delas. O admin desativa um vendedor por PATCH /usuarios/:id.
+router.post('/logout-todos', requireAuth, async (req, res) => {
+  try {
+    esquecerSessoesDoUsuario(req.usuario.id);
+    const r = await pool.query('DELETE FROM sessoes WHERE usuario_id = $1', [req.usuario.id]);
+    esquecerSessoesDoUsuario(req.usuario.id); // de novo: requisição que conferiu entre os dois não fica guardada
+    await pool.query('DELETE FROM push_inscricoes WHERE usuario_id = $1', [req.usuario.id]);
+    console.log(`Saiu de todos os aparelhos: ${req.usuario.email} (${r.rowCount} sessões)`);
+    res.json({ ok: true, sessoes: r.rowCount });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ erro: 'Erro ao sair dos aparelhos.' });
+  }
+});
+
+// Registro de alterações (middleware/registroAlteracoes.js) - só admin, mais novo
+// primeiro. ?limite= (até 500, padrão 200) e ?antes=<id> pra paginar.
+router.get('/registro', requireAuth, async (req, res) => {
+  if (!req.usuario.is_admin) return res.status(403).json({ erro: 'Só administrador pode ver o registro de alterações.' });
+  const limite = Math.min(500, Math.max(1, Number(req.query.limite) || 200));
+  const antes = /^\d{1,9}$/.test(String(req.query.antes || '')) ? Number(req.query.antes) : null;
+  try {
+    const r = await pool.query(
+      `/* registro:listar */ SELECT r.id, r.acao, r.alvo, r.detalhe, r.criado_em, r.usuario_id,
+              COALESCE(u.nome, r.usuario_email) AS quem
+       FROM registro_alteracoes r LEFT JOIN usuarios u ON u.id = r.usuario_id
+       WHERE ($2::int IS NULL OR r.id < $2) ORDER BY r.id DESC LIMIT $1`,
+      [limite, antes]);
+    res.json({ itens: r.rows });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ erro: 'Erro ao ler o registro de alterações.' });
   }
 });
 

@@ -226,6 +226,8 @@ router.post('/', async (req, res) => {
 // problema de tempo limite que já vimos lá. Não apaga ninguém, só cria ou
 // atualiza o nome de quem já existe (por CNPJ).
 router.post('/import', async (req, res) => {
+  // só admin (auditoria de segurança 12/2026): troca o nome de clientes em lote
+  if (!req.usuario?.is_admin) return res.status(403).json({ erro: 'Só administrador pode importar clientes.' });
   const clientes = req.body.clientes;
   if (!Array.isArray(clientes)) return res.status(400).json({ erro: 'Envie { clientes: [...] }' });
 

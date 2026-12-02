@@ -14,6 +14,7 @@ let levantamentos = [];
 let levantamentoItens = [];
 let usuarios = [];
 let sessoes = [];
+let registroAlteracoes = [];
 let rascunhos = {}; // usuario_id -> { rascunho, atualizado_em }
 let codigosProduto = {}; // codigo_sku -> { ean13, dun14 }
 let clienteCnpjFicha = {}; // cliente_id -> linha de cliente_cnpj_ficha
@@ -72,6 +73,7 @@ function reset() {
   levantamentoItens = [];
   usuarios = [];
   sessoes = [];
+  registroAlteracoes = [];
   rascunhos = {};
   codigosProduto = {};
   fichasTecnicas = {};
@@ -558,9 +560,15 @@ async function query(sql, params = []) {
   }
   if (s.includes('/* PUSH:INSCREVER */')) {
     const atual = pushInscricoes.find(i => i.endpoint === params[1]);
-    if (atual) Object.assign(atual, { usuario_id: params[0], p256dh: params[2], auth: params[3] });
-    else pushInscricoes.push({ id: nextPushId++, usuario_id: params[0], endpoint: params[1], p256dh: params[2], auth: params[3] });
-    return { rows: [] };
+    if (atual) {
+      // mesmo WHERE do ON CONFLICT: só troca de dono com as mesmas chaves
+      if (atual.usuario_id !== params[0] && !(atual.p256dh === params[2] && atual.auth === params[3])) return { rows: [] };
+      Object.assign(atual, { usuario_id: params[0], p256dh: params[2], auth: params[3] });
+      return { rows: [{ id: atual.id }] };
+    }
+    const nova = { id: nextPushId++, usuario_id: params[0], endpoint: params[1], p256dh: params[2], auth: params[3] };
+    pushInscricoes.push(nova);
+    return { rows: [{ id: nova.id }] };
   }
   if (s.includes('/* PUSH:CANCELAR */')) {
     const antes = pushInscricoes.length;
@@ -794,15 +802,15 @@ async function query(sql, params = []) {
     return { rows: produtos.filter(p => params[0].includes(p.codigo_sku)).map(p => ({ codigo_sku: p.codigo_sku, nome: p.nome })) };
   }
   if (s.includes('/* FOTOS:GRAVAR */')) {
-    const [sku, imagem, tamanho] = params;
+    const [sku, imagem, tamanho, por] = params;
     produtoFotosRelogio += 1000;
-    produtoFotos[sku] = { imagem, tamanho, versao: produtoFotosRelogio };
+    produtoFotos[sku] = { imagem, tamanho, versao: produtoFotosRelogio, atualizado_por: por ?? null };
     return { rows: [{ versao: String(produtoFotosRelogio) }] };
   }
   if (s.includes('/* FOTOS:VARIACOES_GRAVAR */')) {
-    const [skus, imagem, tamanho] = params;
+    const [skus, imagem, tamanho, por] = params;
     const novas = skus.filter(c => !produtoFotos[c]);
-    novas.forEach(c => { produtoFotos[c] = { imagem, tamanho, versao: produtoFotosRelogio }; });
+    novas.forEach(c => { produtoFotos[c] = { imagem, tamanho, versao: produtoFotosRelogio, atualizado_por: por ?? null }; });
     return { rows: novas.map(codigo_sku => ({ codigo_sku })) };
   }
   if (s.includes('/* FOTOS:MINIATURAS */')) {
@@ -889,7 +897,13 @@ async function query(sql, params = []) {
       indicado: indicados[i], acompanha: acompanhas[i], foto: fotos[i], skus: JSON.parse(skus[i]), lido_em: lidos[i] }));
     return { rows: [] };
   }
-  if (s.includes('/* FOTOS:APAGAR */')) { delete produtoFotos[params[0]]; return { rows: [] }; }
+  if (s.includes('/* FOTOS:APAGAR */')) {
+    const f = produtoFotos[params[0]];
+    if (!f || !(params[1] || (f.atualizado_por != null && Number(f.atualizado_por) === Number(params[2])))) return { rows: [] };
+    delete produtoFotos[params[0]];
+    return { rows: [{ codigo_sku: params[0] }] };
+  }
+  if (s.includes('/* FOTOS:EXISTE */')) return { rows: produtoFotos[params[0]] ? [{ '?column?': 1 }] : [] };
   if (s.includes('/* INADIMPLENCIA:TRAVA */')) return { rows: [] };
   if (s.includes('/* INADIMPLENCIA:CLIENTES */')) {
     return { rows: clientes.filter(c => c.codigo_oficial && params[0].includes(String(c.codigo_oficial))).map(c => ({ id: c.id, codigo_oficial: c.codigo_oficial })) };
@@ -2307,6 +2321,23 @@ async function query(sql, params = []) {
     if (u && s.includes('AND U.ATIVO') && u.ativo === false) return { rows: [] };
     return { rows: u ? [{ id: u.id, nome: u.nome, email: u.email, is_admin: u.is_admin, telefone: u.telefone ?? null, expira_em: new Date(sessao.expira_em) }] : [] };
   }
+  // registro de alterações (middleware/registroAlteracoes.js, GET /api/auth/registro)
+  if (s.includes('/* REGISTRO:GRAVAR */')) {
+    const [usuario_id, usuario_email, acao, alvo, detalhe] = params;
+    registroAlteracoes.push({ id: registroAlteracoes.length + 1, usuario_id, usuario_email, acao, alvo, detalhe, criado_em: new Date().toISOString() });
+    return { rows: [], rowCount: 1 };
+  }
+  if (s.includes('/* REGISTRO:LISTAR */')) {
+    const [limite, antes] = params;
+    const rows = registroAlteracoes.filter(r => antes == null || r.id < antes).sort((a, b) => b.id - a.id).slice(0, limite)
+      .map(r => ({ ...r, quem: (usuarios.find(u => u.id === r.usuario_id) || {}).nome || r.usuario_email }));
+    return { rows };
+  }
+  if (s.includes('/* SESSAO:RENOVAR */')) {
+    const se = sessoes.find(x => x.token === params[0] && new Date(x.expira_em) > new Date());
+    if (se) se.expira_em = new Date(Date.now() + Number(params[1]) * 24 * 60 * 60 * 1000).toISOString();
+    return { rows: [], rowCount: se ? 1 : 0 };
+  }
   if (s.includes('DELETE FROM SESSOES WHERE USUARIO_ID')) {
     const antes = sessoes.length;
     sessoes = sessoes.filter(se => se.usuario_id != params[0]);
@@ -2844,6 +2875,7 @@ module.exports = {
   __getPushInscricoes: () => pushInscricoes,
   __getUsuarios: () => usuarios,
   __getSessoes: () => sessoes,
+  __getRegistroAlteracoes: () => registroAlteracoes,
   __getPedidosPendentesPagamento: () => pedidosPendentesPagamento,
   __getTitulosAvistaPendentes: () => titulosAvistaPendentes,
   __anoClassificatorioFechado: anoClassificatorioFechado,

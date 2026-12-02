@@ -281,7 +281,15 @@ router.delete('/:sku', async (req, res) => {
   const sku = String(req.params.sku || '');
   if (!CODIGO_SKU_REGEX.test(sku)) return res.status(422).json({ erro: 'Código de produto inválido.' });
   try {
-    await pool.query(`/* FOTOS:APAGAR */ DELETE FROM produto_fotos WHERE codigo_sku = $1`, [sku]);
+    // admin tira qualquer foto; vendedor, só a que ele mesmo pôs (auditoria de segurança 12/2026:
+    // qualquer usuário logado apagava a foto de qualquer produto). Trocar a foto continua liberado.
+    const r = await pool.query(
+      `/* FOTOS:APAGAR */ DELETE FROM produto_fotos WHERE codigo_sku = $1 AND ($2::boolean OR atualizado_por = $3) RETURNING codigo_sku`,
+      [sku, !!req.usuario?.is_admin, req.usuario?.id ?? null]);
+    if (!r.rows.length) {
+      const existe = await pool.query(`/* FOTOS:EXISTE */ SELECT 1 FROM produto_fotos WHERE codigo_sku = $1`, [sku]);
+      if (existe.rows.length) return res.status(403).json({ erro: 'Só quem pôs a foto (ou um administrador) pode tirá-la. Dá pra trocar por outra.' });
+    }
     res.json({ ok: true });
   } catch (e) {
     console.error(e);

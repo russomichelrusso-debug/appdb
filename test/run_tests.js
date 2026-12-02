@@ -84,6 +84,8 @@ async function main() {
 
   // 1) health check sem chave de API - deve funcionar (rota pública)
   let res = await req('GET', '/health');
+  assert(!res.headers['x-powered-by'] && /max-age=\d+/.test(res.headers['strict-transport-security'] || '') && res.headers['referrer-policy'] === 'no-referrer',
+    `cabeçalhos de segurança da API (sem X-Powered-By, com HSTS e Referrer-Policy): ${JSON.stringify(res.headers)}`);
   assert(res.status === 200 && res.body.status === 'ok', 'health check responde OK');
 
   // 1a) "\" no nome do cliente (o "/" escapado de exportação, "MATS. P\/ CONSTR.") não
@@ -905,7 +907,29 @@ async function main() {
   authToken = tokenNaoAdmin;
   res = await req('PATCH', '/api/clientes/9001/matriz-grupo', { matriz_grupo: 'GRUPO TESTE' });
   assert(res.status === 403, 'só admin pode incluir/alterar o grupo (matriz) de um cliente');
+  // auditoria de segurança 12/2026: o que troca dado de todos os aparelhos é só de admin
+  const soAdmin = [
+    ['/api/catalogo-precos/importar', { arquivoBase64: 'eA==' }],
+    ['/api/previsao-estoque/importar', { itens: [{ codigo_sku: '60863', previsao: '2026-12-20' }] }],
+    ['/api/pedidos-oficiais/importar', { itens: [] }],
+    ['/api/clientes/import', { clientes: [{ nome: 'X', cnpj: '11222333000181' }] }],
+    ['/api/produtos/sync', { produtos: [{ codigo_sku: '60863', nome: 'X' }] }],
+  ];
+  const statusSoAdmin = [];
+  for (const [rota, corpo] of soAdmin) statusSoAdmin.push((await req('POST', rota, corpo)).status);
+  assert(statusSoAdmin.every(st => st === 403), `importações que trocam dado de todos são só de admin: ${JSON.stringify(statusSoAdmin)}`);
+  res = await req('GET', '/api/auth/registro');
+  assert(res.status === 403, `registro de alterações: vendedor não vê (${res.status})`);
+  const registroAntes = mockDb.__getRegistroAlteracoes().length;
   authToken = tokenOriginal;
+  // registro de alterações (auditoria de segurança 12/2026): mudança de admin entra, a recusada não
+  res = await req('POST', '/api/configuracoes/teste_registro', { valor: { a: 1 } });
+  await new Promise(r => setTimeout(r, 20));
+  res = await req('GET', '/api/auth/registro?limite=5');
+  const reg0 = res.body && res.body.itens && res.body.itens[0];
+  assert(res.status === 200 && reg0 && reg0.acao === 'configuração' && reg0.alvo === 'teste_registro' && reg0.quem
+    && mockDb.__getRegistroAlteracoes().length === registroAntes + 1,
+    `registro de alterações: configuração do admin registrada com quem fez, as 5 recusadas não: ${JSON.stringify(res.body)}`);
 
   res = await req('PATCH', '/api/clientes/9001/matriz-grupo', { matriz_grupo: 'GRUPO TESTE' });
   assert(res.status === 200, 'admin cria o grupo a partir do cliente atual');
@@ -3372,6 +3396,22 @@ async function main() {
   res = await req('POST', '/api/novidades/push/inscrever', { endpoint: 'https://fcm.googleapis.com/fcm/send/aparelho1', keys: { p256dh: 'BPchave-1_x', auth: 'auth1' } });
   const res2 = await req('POST', '/api/novidades/push/inscrever', { endpoint: 'https://fcm.googleapis.com/fcm/send/morta', keys: { p256dh: 'BPchave2', auth: 'auth2' } });
   assert(res.status === 200 && res2.status === 200 && mockDb.__getPushInscricoes().length === 2, 'push: aparelho ativa os avisos');
+  {
+    // auditoria de segurança 12/2026: outro usuário não toma a inscrição só sabendo o endereço; com as mesmas chaves
+    // (o mesmo aparelho, outro login) troca de dono
+    const tokDono = authToken;
+    authToken = tokenNaoAdmin;
+    const roubo = await req('POST', '/api/novidades/push/inscrever', { endpoint: 'https://fcm.googleapis.com/fcm/send/aparelho1', keys: { p256dh: 'BPoutra', auth: 'outra' } });
+    const dono = mockDb.__getPushInscricoes().find(i => i.endpoint.endsWith('/aparelho1'));
+    const donoAntes = dono.usuario_id;
+    const mesmoAparelho = await req('POST', '/api/novidades/push/inscrever', { endpoint: 'https://fcm.googleapis.com/fcm/send/aparelho1', keys: { p256dh: 'BPchave-1_x', auth: 'auth1' } });
+    const donoDepois = dono.usuario_id;
+    authToken = tokDono;
+    await req('POST', '/api/novidades/push/inscrever', { endpoint: 'https://fcm.googleapis.com/fcm/send/aparelho1', keys: { p256dh: 'BPchave-1_x', auth: 'auth1' } });
+    assert(roubo.status === 409 && donoAntes !== criadoNaoAdmin.rows[0].id && dono.p256dh === 'BPchave-1_x'
+      && mesmoAparelho.status === 200 && donoDepois === criadoNaoAdmin.rows[0].id,
+      `push: inscrição de outro só troca de dono com as mesmas chaves (${roubo.status} ${mesmoAparelho.status})`);
+  }
   await new Promise(r => setTimeout(r, 50));
   webPushEnviados.length = 0;
   {
@@ -3534,6 +3574,18 @@ async function main() {
       && prods.find(p => p.codigo_sku === '60863').nome === 'DISCO DE CORTE DIAMANTADO TURBO PORCELANATO 110 mm',
       `importação da Lista de Preços cria em produtos só os códigos novos: ${JSON.stringify(res.body.resultado)}`);
     // Painel (manual): continua substituindo o catálogo inteiro, sem trava
+    {
+      // erro de dentro do leitor de planilha não vai cru pra tela; o nosso (aba faltando) vai
+      const XLSXt = require('@e965/xlsx');
+      const wbOutro = XLSXt.utils.book_new();
+      XLSXt.utils.book_append_sheet(wbOutro, XLSXt.utils.aoa_to_sheet([['a']]), 'Outra');
+      const semAbas = await req('POST', '/api/catalogo-precos/importar', { arquivoBase64: XLSXt.write(wbOutro, { type: 'buffer', bookType: 'xlsx' }).toString('base64') });
+      const zipQuebrado = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(64, 7)]);
+      const quebrado = await req('POST', '/api/catalogo-precos/importar', { arquivoBase64: zipQuebrado.toString('base64') });
+      assert(semAbas.status === 400 && /abas esperadas/.test(semAbas.body.erro) && quebrado.status === 400
+        && /não pôde ser lido como planilha/.test(quebrado.body.erro),
+        `Lista de Preços: mensagem nossa vai pra tela, a do leitor não: ${semAbas.body && semAbas.body.erro} | ${quebrado.body && quebrado.body.erro}`);
+    }
     res = await req('POST', '/api/catalogo-precos/importar', { arquivoBase64: listaPrecos(['CAT05'], 40).toString('base64') });
     assert(res.status === 200 && res.body.produtosRemovidos === 18 && mockDb.__getCatalogoPrecos().length === 1,
       `importação manual da Lista de Preços pelo Painel continua sem a trava dos 5%: ${JSON.stringify(res.body)}`);
@@ -4250,6 +4302,21 @@ async function main() {
       assert(rf.status === 401, 'fotos: imagem só sai com login');
       rf = await req('DELETE', '/api/produto-fotos/FT1');
       assert(rf.status === 200 && !mockDb.__getProdutoFotos().FT1 && mockDb.__getProdutoFotos().FT2, 'fotos: tirar a foto de um não mexe nas variações');
+      {
+        // vendedor só tira a foto que ele mesmo pôs (auditoria de segurança 12/2026)
+        const vend = await mockDb.pool.query('INSERT INTO usuarios (nome, email, google_sub, is_admin) VALUES ($1, $2, $3, false) RETURNING id',
+          ['Vendedor Foto', 'vendedor.foto@example.com', 'sub-vendedor-foto']);
+        const tokVend = generateToken();
+        await mockDb.pool.query('INSERT INTO sessoes (token, usuario_id, expira_em) VALUES ($1, $2, $3)', [hashToken(tokVend), vend.rows[0].id, '90']);
+        const tokAdm = authToken;
+        authToken = tokVend;
+        const rOutro = await req('DELETE', '/api/produto-fotos/FT2');
+        mockDb.__getProdutoFotos().FT9 = { imagem: Buffer.from([1]), tamanho: 1, versao: 1, atualizado_por: vend.rows[0].id };
+        const rProprio = await req('DELETE', '/api/produto-fotos/FT9');
+        authToken = tokAdm;
+        assert(rOutro.status === 403 && mockDb.__getProdutoFotos().FT2 && rProprio.status === 200 && !mockDb.__getProdutoFotos().FT9,
+          `fotos: vendedor não tira foto de outro, tira a própria: ${rOutro.status} ${rProprio.status}`);
+      }
       rf = await req('GET', '/api/produto-fotos/FT1');
       assert(rf.status === 404, 'fotos: produto sem foto responde 404');
 
@@ -5614,6 +5681,54 @@ async function main() {
     assert(prazo >= 2000 && prazo <= 8000 && /setTimeout\([\s\S]{0,200}daCopia\(\)/.test(sw) && /event\.waitUntil\(/.test(sw),
       `service worker abre a página guardada se a rede não responder em ${prazo} ms (e guarda a nova em segundo plano)`);
 
+    // registro de alterações: regras pelo caminho e "[negado]" no log (middleware/registroAlteracoes.js)
+    {
+      const { registrarAlteracoes, registroDaRequisicao } = require('../middleware/registroAlteracoes');
+      const { EventEmitter } = require('events');
+      const linhas = []; const gravadas = [];
+      const mw = registrarAlteracoes({ log: (l) => linhas.push(l), gravar: async (pool, r) => gravadas.push(r), pool: {} });
+      const rodar = (method, url, status, extra = {}) => {
+        const res = Object.assign(new EventEmitter(), { statusCode: status, locals: extra.locals || {} });
+        const req = { method, originalUrl: url, body: extra.body || {}, query: {}, usuario: extra.usuario, header: (h) => (h === 'Authorization' ? extra.auth : undefined) };
+        mw(req, res, () => {});
+        res.emit('finish');
+      };
+      const adm = { id: 7, email: 'adm@example.com' };
+      rodar('PUT', '/api/produto-fotos/60863', 200, { usuario: adm, body: { variacoes: ['60864', '60865'] } });
+      rodar('PATCH', '/api/auth/usuarios/12', 200, { usuario: adm, body: { ativo: false } });
+      rodar('POST', '/api/pedidos', 201, { usuario: adm });
+      rodar('GET', '/api/configuracoes/promocoes', 200, { usuario: adm });
+      rodar('POST', '/api/configuracoes/promocoes', 500, { usuario: adm });
+      rodar('POST', '/api/importacao-email/arquivo', 200, { locals: { registro: { acao: 'importação por e-mail', alvo: 'Lista de Preços', usuarioEmail: 'importação por e-mail' } } });
+      rodar('POST', '/api/catalogo-precos/importar', 403, { usuario: { id: 9 }, auth: 'Bearer x' });
+      rodar('GET', '/api/clientes/123/historico', 401, { auth: 'Bearer velho' });
+      rodar('GET', '/api/recompra', 401, { auth: 'Bearer velho' }); // mesmo token no mesmo minuto: não repete
+      rodar('GET', '/api/clientes/123/historico', 401, {});
+      rodar('GET', '/api/recompra', 429, { usuario: { id: 9 }, auth: 'Bearer x' });
+      await new Promise(r => setTimeout(r, 10));
+      const acoes = gravadas.map(g => `${g.acao}|${g.alvo}|${g.detalhe || ''}|${g.usuarioEmail}`);
+      assert(JSON.stringify(acoes) === JSON.stringify([
+        'foto trocada|60863|+ 2 variações|adm@example.com', 'usuário desativado|usuário 12||adm@example.com',
+        'importação por e-mail|Lista de Preços||importação por e-mail']),
+        `registro de alterações: grava só o que está na lista, deu certo e não é leitura: ${JSON.stringify(acoes)}`);
+      assert(JSON.stringify(linhas) === JSON.stringify(['[negado] 403 POST /api/catalogo-precos/importar u=9', '[negado] 401 GET /api/clientes/:id/historico u=-',
+        '[negado] 429 GET /api/recompra u=9']), `"[negado]" no log: 403, 429 e 401 com token, sem id no caminho: ${JSON.stringify(linhas)}`);
+      assert(registroDaRequisicao({ method: 'DELETE', originalUrl: '/api/clientes/5?forcar=1', query: { forcar: '1' }, body: {} }).detalhe === 'com o histórico',
+        'registro de alterações: excluir cliente com o histórico fica anotado');
+    }
+
+    // CSP em toda página que guarda o login (auditoria de segurança 12/2026: Curva ABC,
+    // Ficha e Calculadora não tinham): sem plugin, sem <base> trocado, script só de lugar conhecido
+    {
+      const paginasSemCsp = ['index.html', 'curva-abc.html', 'ficha-cnpj.html', 'calculadora-materiais.html', 'tela-cliente.html'].filter((pg) => {
+        const html = require('fs').readFileSync(path.join(__dirname, '..', pg), 'utf8');
+        const csp = (html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+        const antesDoScript = html.indexOf('Content-Security-Policy') < html.indexOf('<script');
+        return !(csp && antesDoScript && /object-src 'none'/.test(csp) && /base-uri 'self'/.test(csp) && /script-src 'self'/.test(csp) && !/script-src[^;]*\*/.test(csp));
+      });
+      assert(paginasSemCsp.length === 0, `toda página tem CSP antes do 1º script: ${JSON.stringify(paginasSemCsp)}`);
+    }
+
     // Integridade (SRI) das bibliotecas de CDN: toda biblioteca usada tem hash no
     // sw.js, e o index.html (INTEGRIDADE_CDN, import map do pdf.js, tags fixas) e a
     // tela-cliente.html usam o mesmo hash. O SW baixa conferindo o hash e não cai
@@ -5992,6 +6107,42 @@ async function main() {
     authToken = '';
     res = await req('POST', '/api/auth/logout');
     assert(res.status === 200, `logout sem token não quebra: ${res.status}`);
+
+    // sessão vence por falta de uso (auditoria de segurança 12/2026): o uso empurra o prazo pra agora + 30 dias,
+    // e a sessão antiga de 90 dias encurta no 1º uso; "Sair de todos os aparelhos" apaga todas as do usuário
+    {
+      const DIA = 24 * 60 * 60 * 1000;
+      const diasRestantes = (tok) => (new Date(mockDb.__getSessoes().find(se => se.token === hashToken(tok)).expira_em).getTime() - Date.now()) / DIA;
+      const tokPerto = generateToken();
+      const tokVelha = generateToken();
+      await mockDb.pool.query('INSERT INTO sessoes (token, usuario_id, expira_em) VALUES ($1, $2, $3)', [hashToken(tokPerto), vend.id, '2']);
+      await mockDb.pool.query('INSERT INTO sessoes (token, usuario_id, expira_em) VALUES ($1, $2, $3)', [hashToken(tokVelha), vend.id, '90']);
+      authToken = tokPerto;
+      const rPerto = await req('GET', '/api/auth/me');
+      authToken = tokVelha;
+      const rVelha = await req('GET', '/api/levantamentos/rascunho');
+      await new Promise(r => setTimeout(r, 30));
+      const [dPerto, dVelha] = [diasRestantes(tokPerto), diasRestantes(tokVelha)];
+      assert(rPerto.status === 200 && rVelha.status === 404 && dPerto > 29.9 && dPerto <= 30.01 && dVelha > 29.9 && dVelha <= 30.01,
+        `sessão: o uso renova pra 30 dias e a de 90 encurta: ${dPerto.toFixed(2)} ${dVelha.toFixed(2)}`);
+      const nRenovar = () => mockDb.__queryLog.filter(q => /sessao:renovar/.test(q.sql)).length;
+      const antesRenovar = nRenovar();
+      authToken = tokPerto;
+      await req('GET', '/api/auth/me');
+      await new Promise(r => setTimeout(r, 30));
+      assert(nRenovar() === antesRenovar, 'sessão: recém-renovada não grava de novo');
+      authToken = tokVelha;
+      res = await req('POST', '/api/auth/logout-todos');
+      const depoisVelha = await req('GET', '/api/auth/me');
+      authToken = tokPerto;
+      const depoisPerto = await req('GET', '/api/auth/me');
+      assert(res.status === 200 && res.body.sessoes >= 2 && depoisVelha.status === 401 && depoisPerto.status === 401
+        && !mockDb.__getSessoes().some(se => se.usuario_id === vend.id),
+        `sair de todos os aparelhos: nenhuma sessão do usuário sobra (${res.status} ${JSON.stringify(res.body)} ${depoisVelha.status} ${depoisPerto.status})`);
+      authToken = '';
+      res = await req('POST', '/api/auth/logout-todos');
+      assert(res.status === 401, `sair de todos sem login: 401 (${res.status})`);
+    }
 
     // sessão em memória (middleware/auth.js, 11/2026): a 2ª requisição não consulta o banco; logout e desativar valem na hora
     {

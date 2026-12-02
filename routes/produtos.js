@@ -55,6 +55,8 @@ router.get('/', async (req, res) => {
 // isso item a item com 1700+ produtos já deu timeout antes, por isso o
 // cuidado de sempre inserir/atualizar tudo de uma vez só.
 router.post('/sync', async (req, res) => {
+  // só admin (auditoria de segurança 12/2026; o app só chama com admin logado)
+  if (!req.usuario?.is_admin) return res.status(403).json({ erro: 'Só administrador pode sincronizar o catálogo.' });
   const { produtos } = req.body;
   if (!Array.isArray(produtos) || produtos.length === 0) {
     return res.status(400).json({ erro: 'Envie { produtos: [...] }' });

@@ -70,6 +70,12 @@ async function runMigrations() {
   } catch (e) {
     console.warn('Não foi possível limpar sessões expiradas:', e.message);
   }
+  // registro de alterações guarda ~13 meses (dá pra comparar com o mesmo mês do ano anterior)
+  try {
+    await pool.query("/* registro:limpar */ DELETE FROM registro_alteracoes WHERE criado_em < now() - interval '400 days'");
+  } catch (e) {
+    console.warn('Não foi possível limpar o registro de alterações antigo:', e.message);
+  }
 }
 
 // Registra quem fez uma importação em massa (catálogo, produtos, clientes,

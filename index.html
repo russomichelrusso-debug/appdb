@@ -6847,6 +6847,8 @@
     #targetSkuListWrap.hidden,
     #manageUsersGroup.hidden,
     #reconhecFotoGroup.hidden,
+    #registroGroup.hidden,
+    #registroMaisBtn.hidden,
     #apImportTodosWrap.hidden,
     #appConfirmInput.hidden,
     #promocoesVazia.hidden,
@@ -6870,6 +6872,9 @@
     #loginSubmitBtn.hidden {
       display: none;
     }
+    /* Painel › Registro de alterações: quem e quando na linha de baixo */
+    #registroLista .ap-status-row .k small { display: block; margin-top: 2px; }
+    #registroLista .ap-status-row { padding: 8px 0; }
 
     /* ---------- Levantamento ---------- */
     .lev-savebar {
@@ -14447,6 +14452,9 @@
             <button class="restoreBtn" id="telaAcesaBtn" style="margin-top:8px;">Manter a tela acesa</button>
             <p class="ap-hint" id="telaAcesaHint" style="margin:6px 0 0;"></p>
             <button class="restoreBtn btnDanger" id="logoutBtn" style="margin-top:8px;">Sair (logout)</button>
+            <button class="restoreBtn btnDanger" id="logoutTodosBtn" style="margin-top:8px;">Sair de todos os aparelhos</button>
+            <p class="ap-hint" style="margin:6px 0 0;">Celular perdido ou trocado: encerra o login em todos os aparelhos, este
+              inclusive. O login também vence sozinho depois de 30 dias sem abrir o app.</p>
           </div>
         </details>
           <button class="fileBtn" id="apSyncAgoraBtn" style="margin-top:12px;">Sincronizar agora</button>
@@ -14533,6 +14541,20 @@
                 melhor no Wi-Fi). Fotos de etiqueta confirmadas pelos vendedores entram sozinhas.</p>
               <button class="fileBtn" id="apGerarIndiceBtn">Gerar índice das fotos</button>
               <div id="apGerarIndiceMsg" style="margin-top:8px;"></div>
+            </div>
+          </div>
+        </details>
+
+        <details class="ap-group hidden" id="registroGroup">
+          <summary>Registro de alterações</summary>
+          <div class="ap-groupBody">
+            <div class="ap-card">
+              <h3>Quem mudou o quê</h3>
+              <p class="ap-hint" style="margin-bottom:10px;">Importações (do Painel e por e-mail), campanhas e outras
+                configurações, fotos de produto, usuários, clientes mesclados ou excluídos e pedidos excluídos. Fica guardado
+                por 13 meses. Só administrador vê.</p>
+              <div id="registroLista"></div>
+              <button class="restoreBtn hidden" id="registroMaisBtn" style="margin-top:10px;">Ver mais antigos</button>
             </div>
           </div>
         </details>
@@ -26128,7 +26150,10 @@
           showToast('Configuração salva');
           verificarESincronizarTudo(true);
         });
-        document.getElementById('logoutBtn').addEventListener('click', logout);
+        document.getElementById('logoutBtn').addEventListener('click', () => logout());
+        document.getElementById('logoutTodosBtn').addEventListener('click', sairDeTodosOsAparelhos);
+        document.getElementById('registroGroup').addEventListener('toggle', (ev) => { if (ev.target.open) carregarRegistro(false); });
+        document.getElementById('registroMaisBtn').addEventListener('click', () => carregarRegistro(true));
 
         document.getElementById('exportPedidosBtn').addEventListener('click', exportPedidosPorPeriodo);
         document.getElementById('addUserToggleBtn').addEventListener('click', () => {
@@ -26164,6 +26189,7 @@
           if (state.currentUser.is_admin) {
             document.getElementById('manageUsersGroup').classList.remove('hidden');
             document.getElementById('reconhecFotoGroup').classList.remove('hidden');
+            document.getElementById('registroGroup').classList.remove('hidden');
             renderUsersList();
           }
         }
@@ -39289,8 +39315,44 @@
           btn.classList.add('hidden');
         }
       }
-      async function logout() {
-        if (!await askConfirm('Sair do app?')) return;
+      // Painel › Registro de alterações (só admin): carrega ao abrir o grupo, 100 por vez
+      let registroUltimoId = null;
+      async function carregarRegistro(maisAntigos) {
+        const lista = document.getElementById('registroLista');
+        const mais = document.getElementById('registroMaisBtn');
+        if (!maisAntigos) { registroUltimoId = null; lista.innerHTML = '<div class="ap-hint">Carregando…</div>'; }
+        mais.disabled = true;
+        try {
+          const q = `limite=100${maisAntigos && registroUltimoId ? '&antes=' + registroUltimoId : ''}`;
+          const r = await apiFetch('/api/auth/registro?' + q);
+          const itens = (r && r.itens) || [];
+          const html = itens.map(i => `<div class="ap-status-row"><span class="k">${escapeHtml(i.acao)}${i.alvo ? ' · ' + escapeHtml(i.alvo) : ''}`
+            + `<small>${escapeHtml(i.quem || '—')} · ${escapeHtml(quandoCurto(i.criado_em))}${i.detalhe ? ' · ' + escapeHtml(i.detalhe) : ''}</small></span></div>`).join('');
+          if (!maisAntigos) lista.innerHTML = html || '<div class="ap-hint">Nada registrado ainda.</div>';
+          else lista.insertAdjacentHTML('beforeend', html);
+          if (itens.length) registroUltimoId = itens[itens.length - 1].id;
+          mais.classList.toggle('hidden', itens.length < 100);
+        } catch (e) {
+          if (!maisAntigos) lista.innerHTML = `<div class="ap-msg error">${escapeHtml(e.message || 'Não foi possível ler o registro.')}</div>`;
+          else showToast(e.message || 'Não foi possível ler o registro.', 'erro');
+        } finally {
+          mais.disabled = false;
+        }
+      }
+      // Celular perdido/trocado: o servidor apaga todas as sessões do usuário; depois limpa
+      // este aparelho como no "Sair" (precisa de internet: sem ela, nada é apagado no servidor)
+      async function sairDeTodosOsAparelhos() {
+        if (!await askConfirm('Sair de todos os aparelhos? O login acaba em todos os celulares, tablets e computadores, este inclusive. Pra voltar, entre de novo com o Google.', 'Sair de todos')) return;
+        try {
+          await apiFetch('/api/auth/logout-todos', { method: 'POST' });
+        } catch (e) {
+          showToast(e && e.message ? e.message : 'Sem internet: não deu pra sair dos outros aparelhos. Tente de novo com sinal.', 'erro');
+          return;
+        }
+        await logout({ semPerguntar: true });
+      }
+      async function logout(opcoes = {}) {
+        if (!opcoes.semPerguntar && !await askConfirm('Sair do app?')) return;
         // aparelho deslogado não continua recebendo os avisos no celular
         const inscricaoPush = await inscricaoPushAtual();
         if (inscricaoPush) {

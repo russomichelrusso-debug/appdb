@@ -347,6 +347,36 @@ no `git add`, mas **o upload pelo site do GitHub passa por cima dele**.
     mesmo token dividem uma consulta (`consultarSessao`, `middleware/auth.js`, também o `/auth/me`) e no máximo 4 rodam ao mesmo
     tempo (`SESSAO_CONSULTAS_MAX`); fila de 200, cheia = 503 sem ir ao banco. **Limite por IP foi descartado**: atrás do proxy do
     Render o `req.ip` pode ser o mesmo pra todo mundo (não conferido) e 120 tokens inválidos bloqueariam a equipe inteira.
+- **Auditoria de perímetro OWASP Top 10:2025** (12/2026, pedido do usuário; itens 1, 2 e 4 corrigidos):
+  - **Importação que troca dado de todos os aparelhos é só de admin** (antes qualquer usuário logado): Lista de Preços
+    (`/api/catalogo-precos/importar`), previsão de estoque, relatório oficial (`/api/pedidos-oficiais/importar`), clientes em lote
+    (`/api/clientes/import`) e `/api/produtos/sync` respondem 403 pra vendedor. Um token roubado ou um arquivo errado publicava preço
+    pra equipe inteira. A importação por e-mail chama as funções direto e não muda. **Foto do produto:** vendedor continua pondo e
+    trocando qualquer foto, mas só **tira** a que ele mesmo pôs (`produto_fotos.atualizado_por`); admin tira qualquer uma. Limite conhecido: quem troca a foto vira o autor
+    dela, então trocar e depois tirar ainda some com a foto de outro - a regra segura o apagar por engano, não um vendedor mal-intencionado.
+  - **CSP** também na Curva ABC/Dashboard, Ficha cadastral e Calculadora (só `index.html` e `tela-cliente.html` tinham), com o mesmo
+    molde: script só da página e do login do Google, `object-src 'none'`, `base-uri 'self'`. O teste confere toda página. Página
+    nova separada leva a CSP no `<head>`, antes do 1º `<script>`.
+  - API sem `X-Powered-By`, com `Strict-Transport-Security` e `Referrer-Policy: no-referrer` (`server.js`).
+  - **Sessão vence por falta de uso** (item 3, pedido seguinte do usuário): era fixa em 90 dias; agora vence depois de **30 dias sem
+    uso** (`SESSAO_INATIVIDADE_DIAS`, `middleware/auth.js`) e cada uso empurra o prazo (`renovarSessao`, no `requireAuth` e no
+    `/auth/me`, sem segurar a resposta, no máximo 1 gravação por dia por sessão; a de 90 dias criada antes encurta no 1º uso).
+    Painel › Conta › **"Sair de todos os aparelhos"** (`POST /api/auth/logout-todos`): apaga todas as sessões e os avisos no celular
+    de quem pediu e limpa este aparelho como o "Sair"; sem internet não faz nada (avisa). O token continua no `localStorage`: cookie
+    `HttpOnly` não serve (app no GitHub Pages, API no Render: cookie de outro site, que o celular bloqueia).
+  - **Registro de quem mudou o quê** (item 5): tabela `registro_alteracoes` (quem, ação, alvo, detalhe, quando; e-mail guardado junto,
+    13 meses), gravada por `middleware/registroAlteracoes.js` (ligado antes das rotas no `server.js`) depois de toda resposta 2xx
+    que bata na lista `REGRAS` (método + caminho): importações do Painel, configurações (campanhas, promoções, objetivos…), fotos,
+    usuários, documento/grupo/mesclar/excluir cliente, excluir pedido, limpezas. A rota não faz nada; a importação por e-mail (sem
+    login) registra por `res.locals.registro`. **Rota nova que altere dado de todos = uma linha a mais em `REGRAS`.** Painel ›
+    "Registro de alterações" (só admin, `GET /api/auth/registro`). O mesmo middleware escreve `[negado] 403 POST /api/... u=5` no log
+    do Render pra 403, 429 e 401 com token (caminho sem id, como o `[lenta]`), e o login recusado (não cadastrado/desativado) também
+    vai pro log. O `import_log` continua (o aviso de cancelamento de saldo depende dele).
+  - **Item 6:** a importação da Lista de Preços só mostra a mensagem escrita por nós (`ErroPlanilha`: aba ou estado faltando); erro de
+    dentro do leitor de planilha vira "não pôde ser lido como planilha .xlsx" e o detalhe fica no log. A inscrição de avisos no
+    celular (`push/inscrever`) com um endereço que já é de outro usuário só troca de dono com as **mesmas chaves** (o mesmo aparelho,
+    outro login); senão 409 - antes, quem soubesse o endereço de um aparelho tomava os avisos dele. Já em ordem na auditoria: SQL com parâmetros, login Google com `aud`/e-mail verificado, CORS restrito em
+    produção (`ALLOWED_ORIGINS` está definida no Render), `npm audit` sem vulnerabilidade, SRI nas CDNs, SSRF só pra hosts fixos.
 - Atalhos de produtividade pro vendedor: botão "Produtos comprados" (pula direto pra Curva ABC já
   filtrada no cliente), botão de adicionar direto ao orçamento a partir da Curva ABC, correção da
   lista de campanhas que sumia no Painel Administrativo (race condition de render antes do dado
@@ -2176,9 +2206,8 @@ no `git add`, mas **o upload pelo site do GitHub passa por cima dele**.
   esse campo (só a planilha Classificatório lê "Gestor", que aparece no card do cliente). Em aberto, a
   decidir quando a etapa for puxada: onde guardar o código (coluna em `usuarios`), como o admin/gerente vê
   tudo, cliente sem vendedor e cliente atendido por mais de um. Ligação com a revisão de segurança de
-  10/2026: hoje qualquer vendedor logado importa o relatório oficial, inclusive o classificatório do
-  cliente (decisão explícita em `routes/pedidosOficiais.js`); **com o escopo por vendedor essa abertura
-  passa a cruzar uma fronteira real** (um vendedor alterando cliente de outro). Junto com a etapa, entram:
+  10/2026: até 12/2026 qualquer vendedor logado importava o relatório oficial, inclusive o classificatório do
+  cliente; desde a auditoria OWASP de 12/2026 é só admin (e o e-mail). Junto com a etapa, entram:
   `classificacoes[].data_referencia` não pode ser futura e o tipo/desconto de classificatório tem de
   seguir a tabela de `routes/lib/politicaComercial.js` — ou o import do classificatório volta a ser só
   de admin/e-mail; e as rotas de leitura sem filtro por vendedor (`routes/relatorios.js`, `levantamentos`
