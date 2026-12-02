@@ -173,6 +173,22 @@ CREATE TABLE IF NOT EXISTS import_log (
 CREATE INDEX IF NOT EXISTS idx_import_log_usuario ON import_log(usuario_id);
 CREATE INDEX IF NOT EXISTS idx_import_log_criado ON import_log(criado_em);
 
+-- Registro de quem mudou o quê (auditoria de segurança 12/2026): importações do
+-- Painel e por e-mail, configurações, fotos, usuários, mesclar/excluir cliente,
+-- excluir pedido. Gravado pelo middleware/registroAlteracoes.js; lido em
+-- GET /api/auth/registro (só admin). Guarda o e-mail junto porque o usuário pode
+-- ser excluído depois. Linhas com mais de 400 dias saem na subida (db.js).
+CREATE TABLE IF NOT EXISTS registro_alteracoes (
+  id SERIAL PRIMARY KEY,
+  usuario_id INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+  usuario_email TEXT,
+  acao TEXT NOT NULL,
+  alvo TEXT,
+  detalhe TEXT,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_registro_alteracoes_criado ON registro_alteracoes(criado_em);
+
 -- "token" guarda sha256(token) (ver hashToken em auth-utils.js), não o token
 -- em texto puro - quem vazar o banco não consegue reusar direto uma sessão
 -- ativa. Essa mudança invalida sessões já gravadas com o token cru (o hash
@@ -859,6 +875,7 @@ ALTER TABLE levantamentos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE levantamento_itens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usuarios ENABLE ROW LEVEL SECURITY;
 ALTER TABLE import_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE registro_alteracoes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sessoes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE previsao_estoque ENABLE ROW LEVEL SECURITY;
 ALTER TABLE configuracoes ENABLE ROW LEVEL SECURITY;

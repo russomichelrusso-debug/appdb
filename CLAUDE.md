@@ -364,7 +364,14 @@ no `git add`, mas **o upload pelo site do GitHub passa por cima dele**.
     Painel › Conta › **"Sair de todos os aparelhos"** (`POST /api/auth/logout-todos`): apaga todas as sessões e os avisos no celular
     de quem pediu e limpa este aparelho como o "Sair"; sem internet não faz nada (avisa). O token continua no `localStorage`: cookie
     `HttpOnly` não serve (app no GitHub Pages, API no Render: cookie de outro site, que o celular bloqueia).
-  - Ficou em aberto: registro de quem trocou foto/preço fora do `import_log`. Já em ordem na auditoria: SQL com parâmetros, login Google com `aud`/e-mail verificado, CORS restrito em
+  - **Registro de quem mudou o quê** (item 5): tabela `registro_alteracoes` (quem, ação, alvo, detalhe, quando; e-mail guardado junto,
+    13 meses), gravada por `middleware/registroAlteracoes.js` (ligado antes das rotas no `server.js`) depois de toda resposta 2xx
+    que bata na lista `REGRAS` (método + caminho): importações do Painel, configurações (campanhas, promoções, objetivos…), fotos,
+    usuários, documento/grupo/mesclar/excluir cliente, excluir pedido, limpezas. A rota não faz nada; a importação por e-mail (sem
+    login) registra por `res.locals.registro`. **Rota nova que altere dado de todos = uma linha a mais em `REGRAS`.** Painel ›
+    "Registro de alterações" (só admin, `GET /api/auth/registro`). O mesmo middleware escreve `[negado] 403 POST /api/... u=5` no log
+    do Render pra 403, 429 e 401 com token (caminho sem id, como o `[lenta]`), e o login recusado (não cadastrado/desativado) também
+    vai pro log. O `import_log` continua (o aviso de cancelamento de saldo depende dele). Já em ordem na auditoria: SQL com parâmetros, login Google com `aud`/e-mail verificado, CORS restrito em
     produção (`ALLOWED_ORIGINS` está definida no Render), `npm audit` sem vulnerabilidade, SRI nas CDNs, SSRF só pra hosts fixos.
 - Atalhos de produtividade pro vendedor: botão "Produtos comprados" (pula direto pra Curva ABC já
   filtrada no cliente), botão de adicionar direto ao orçamento a partir da Curva ABC, correção da

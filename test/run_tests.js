@@ -918,7 +918,18 @@ async function main() {
   const statusSoAdmin = [];
   for (const [rota, corpo] of soAdmin) statusSoAdmin.push((await req('POST', rota, corpo)).status);
   assert(statusSoAdmin.every(st => st === 403), `importações que trocam dado de todos são só de admin: ${JSON.stringify(statusSoAdmin)}`);
+  res = await req('GET', '/api/auth/registro');
+  assert(res.status === 403, `registro de alterações: vendedor não vê (${res.status})`);
+  const registroAntes = mockDb.__getRegistroAlteracoes().length;
   authToken = tokenOriginal;
+  // registro de alterações (auditoria de segurança 12/2026): mudança de admin entra, a recusada não
+  res = await req('POST', '/api/configuracoes/teste_registro', { valor: { a: 1 } });
+  await new Promise(r => setTimeout(r, 20));
+  res = await req('GET', '/api/auth/registro?limite=5');
+  const reg0 = res.body && res.body.itens && res.body.itens[0];
+  assert(res.status === 200 && reg0 && reg0.acao === 'configuração' && reg0.alvo === 'teste_registro' && reg0.quem
+    && mockDb.__getRegistroAlteracoes().length === registroAntes + 1,
+    `registro de alterações: configuração do admin registrada com quem fez, as 5 recusadas não: ${JSON.stringify(res.body)}`);
 
   res = await req('PATCH', '/api/clientes/9001/matriz-grupo', { matriz_grupo: 'GRUPO TESTE' });
   assert(res.status === 200, 'admin cria o grupo a partir do cliente atual');
@@ -5641,6 +5652,42 @@ async function main() {
     const prazo = Number((sw.match(/PRAZO_REDE_PAGINA_MS\s*=\s*(\d+)/) || [])[1]);
     assert(prazo >= 2000 && prazo <= 8000 && /setTimeout\([\s\S]{0,200}daCopia\(\)/.test(sw) && /event\.waitUntil\(/.test(sw),
       `service worker abre a página guardada se a rede não responder em ${prazo} ms (e guarda a nova em segundo plano)`);
+
+    // registro de alterações: regras pelo caminho e "[negado]" no log (middleware/registroAlteracoes.js)
+    {
+      const { registrarAlteracoes, registroDaRequisicao } = require('../middleware/registroAlteracoes');
+      const { EventEmitter } = require('events');
+      const linhas = []; const gravadas = [];
+      const mw = registrarAlteracoes({ log: (l) => linhas.push(l), gravar: async (pool, r) => gravadas.push(r), pool: {} });
+      const rodar = (method, url, status, extra = {}) => {
+        const res = Object.assign(new EventEmitter(), { statusCode: status, locals: extra.locals || {} });
+        const req = { method, originalUrl: url, body: extra.body || {}, query: {}, usuario: extra.usuario, header: (h) => (h === 'Authorization' ? extra.auth : undefined) };
+        mw(req, res, () => {});
+        res.emit('finish');
+      };
+      const adm = { id: 7, email: 'adm@example.com' };
+      rodar('PUT', '/api/produto-fotos/60863', 200, { usuario: adm, body: { variacoes: ['60864', '60865'] } });
+      rodar('PATCH', '/api/auth/usuarios/12', 200, { usuario: adm, body: { ativo: false } });
+      rodar('POST', '/api/pedidos', 201, { usuario: adm });
+      rodar('GET', '/api/configuracoes/promocoes', 200, { usuario: adm });
+      rodar('POST', '/api/configuracoes/promocoes', 500, { usuario: adm });
+      rodar('POST', '/api/importacao-email/arquivo', 200, { locals: { registro: { acao: 'importação por e-mail', alvo: 'Lista de Preços', usuarioEmail: 'importação por e-mail' } } });
+      rodar('POST', '/api/catalogo-precos/importar', 403, { usuario: { id: 9 }, auth: 'Bearer x' });
+      rodar('GET', '/api/clientes/123/historico', 401, { auth: 'Bearer velho' });
+      rodar('GET', '/api/recompra', 401, { auth: 'Bearer velho' }); // mesmo token no mesmo minuto: não repete
+      rodar('GET', '/api/clientes/123/historico', 401, {});
+      rodar('GET', '/api/recompra', 429, { usuario: { id: 9 }, auth: 'Bearer x' });
+      await new Promise(r => setTimeout(r, 10));
+      const acoes = gravadas.map(g => `${g.acao}|${g.alvo}|${g.detalhe || ''}|${g.usuarioEmail}`);
+      assert(JSON.stringify(acoes) === JSON.stringify([
+        'foto trocada|60863|+ 2 variações|adm@example.com', 'usuário desativado|usuário 12||adm@example.com',
+        'importação por e-mail|Lista de Preços||importação por e-mail']),
+        `registro de alterações: grava só o que está na lista, deu certo e não é leitura: ${JSON.stringify(acoes)}`);
+      assert(JSON.stringify(linhas) === JSON.stringify(['[negado] 403 POST /api/catalogo-precos/importar u=9', '[negado] 401 GET /api/clientes/:id/historico u=-',
+        '[negado] 429 GET /api/recompra u=9']), `"[negado]" no log: 403, 429 e 401 com token, sem id no caminho: ${JSON.stringify(linhas)}`);
+      assert(registroDaRequisicao({ method: 'DELETE', originalUrl: '/api/clientes/5?forcar=1', query: { forcar: '1' }, body: {} }).detalhe === 'com o histórico',
+        'registro de alterações: excluir cliente com o histórico fica anotado');
+    }
 
     // CSP em toda página que guarda o login (auditoria de segurança 12/2026: Curva ABC,
     // Ficha e Calculadora não tinham): sem plugin, sem <base> trocado, script só de lugar conhecido

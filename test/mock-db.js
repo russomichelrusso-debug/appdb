@@ -14,6 +14,7 @@ let levantamentos = [];
 let levantamentoItens = [];
 let usuarios = [];
 let sessoes = [];
+let registroAlteracoes = [];
 let rascunhos = {}; // usuario_id -> { rascunho, atualizado_em }
 let codigosProduto = {}; // codigo_sku -> { ean13, dun14 }
 let clienteCnpjFicha = {}; // cliente_id -> linha de cliente_cnpj_ficha
@@ -72,6 +73,7 @@ function reset() {
   levantamentoItens = [];
   usuarios = [];
   sessoes = [];
+  registroAlteracoes = [];
   rascunhos = {};
   codigosProduto = {};
   fichasTecnicas = {};
@@ -2313,6 +2315,18 @@ async function query(sql, params = []) {
     if (u && s.includes('AND U.ATIVO') && u.ativo === false) return { rows: [] };
     return { rows: u ? [{ id: u.id, nome: u.nome, email: u.email, is_admin: u.is_admin, telefone: u.telefone ?? null, expira_em: new Date(sessao.expira_em) }] : [] };
   }
+  // registro de alterações (middleware/registroAlteracoes.js, GET /api/auth/registro)
+  if (s.includes('/* REGISTRO:GRAVAR */')) {
+    const [usuario_id, usuario_email, acao, alvo, detalhe] = params;
+    registroAlteracoes.push({ id: registroAlteracoes.length + 1, usuario_id, usuario_email, acao, alvo, detalhe, criado_em: new Date().toISOString() });
+    return { rows: [], rowCount: 1 };
+  }
+  if (s.includes('/* REGISTRO:LISTAR */')) {
+    const [limite, antes] = params;
+    const rows = registroAlteracoes.filter(r => antes == null || r.id < antes).sort((a, b) => b.id - a.id).slice(0, limite)
+      .map(r => ({ ...r, quem: (usuarios.find(u => u.id === r.usuario_id) || {}).nome || r.usuario_email }));
+    return { rows };
+  }
   if (s.includes('/* SESSAO:RENOVAR */')) {
     const se = sessoes.find(x => x.token === params[0] && new Date(x.expira_em) > new Date());
     if (se) se.expira_em = new Date(Date.now() + Number(params[1]) * 24 * 60 * 60 * 1000).toISOString();
@@ -2855,6 +2869,7 @@ module.exports = {
   __getPushInscricoes: () => pushInscricoes,
   __getUsuarios: () => usuarios,
   __getSessoes: () => sessoes,
+  __getRegistroAlteracoes: () => registroAlteracoes,
   __getPedidosPendentesPagamento: () => pedidosPendentesPagamento,
   __getTitulosAvistaPendentes: () => titulosAvistaPendentes,
   __anoClassificatorioFechado: anoClassificatorioFechado,

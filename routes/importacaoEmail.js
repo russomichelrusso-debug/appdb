@@ -187,6 +187,7 @@ router.post('/arquivo', async (req, res) => {
       console.error(`Importação por e-mail: "${nome}" importado, mas o registro em importacoes_email falhou:`, err);
     }
     console.log(`Importação por e-mail: ${ROTULO_TIPO[tipo]} "${nome}" importado.`);
+    res.locals.registro = { acao: 'importação por e-mail', alvo: ROTULO_TIPO[tipo] || tipo, detalhe: nome, usuarioEmail: 'importação por e-mail' };
     res.json({ ok: true, tipo, resultado: r.json });
   } catch (e) {
     if (!(e instanceof Recusado)) {
@@ -405,6 +406,7 @@ router.post('/mensagem', async (req, res) => {
     } catch (err) {
       console.error(`Importação por e-mail: "${assunto}" gravado, mas o registro em importacoes_email falhou:`, err);
     }
+    res.locals.registro = { acao: 'aviso por e-mail', alvo: ROTULO_TIPO[tipo] || tipo, detalhe: String(corpo.assunto || '').slice(0, 200), usuarioEmail: 'importação por e-mail' };
     res.json({ ok: true, tipo, resultado });
   } catch (e) {
     if (e instanceof Recusado) {

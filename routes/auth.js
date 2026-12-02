@@ -18,6 +18,12 @@ const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '587215783588-g9nrt4mq8
 // era fixa em 90 dias, sem renovar.
 const DURACAO_SESSAO_DIAS = SESSAO_INATIVIDADE_DIAS;
 
+// "ru***@gmail.com": login recusado vai pro log do Render sem o e-mail inteiro de quem não é da equipe
+function emailMascarado(email) {
+  const [nome, dominio] = String(email || '').split('@');
+  return `${(nome || '').slice(0, 2)}***@${dominio || '?'}`;
+}
+
 // Login único, via "Entrar com Google" (ID token do Google Identity Services).
 // Se ainda não existe NENHUM usuário cadastrado, a conta do e-mail de ADMIN_EMAIL
 // vira o primeiro admin (substitui o antigo /setup de usuário/senha; sem a
@@ -80,12 +86,14 @@ router.post('/google', async (req, res) => {
         : await client.query('SELECT id, nome, email, is_admin, google_sub, ativo, telefone FROM usuarios WHERE email = $1 AND google_sub IS NULL', [google.email]);
       if (existente.rows.length === 0) {
         await client.query('ROLLBACK');
+        console.warn(`Login recusado (não cadastrado): ${emailMascarado(google.email)}`);
         return res.status(403).json({ erro: 'Esse e-mail do Google não está cadastrado — peça pra um administrador te cadastrar antes.' });
       }
       usuario = existente.rows[0];
       // vendedor que saiu: desativado pelo admin (o histórico dele continua), não entra mais
       if (usuario.ativo === false) {
         await client.query('ROLLBACK');
+        console.warn(`Login recusado (desativado): ${emailMascarado(google.email)}`);
         return res.status(403).json({ erro: 'Seu acesso foi desativado — fale com o administrador.' });
       }
       if (!usuario.google_sub) {
@@ -165,6 +173,26 @@ router.post('/logout-todos', requireAuth, async (req, res) => {
   } catch (e) {
     console.error(e);
     res.status(500).json({ erro: 'Erro ao sair dos aparelhos.' });
+  }
+});
+
+// Registro de alterações (middleware/registroAlteracoes.js) - só admin, mais novo
+// primeiro. ?limite= (até 500, padrão 200) e ?antes=<id> pra paginar.
+router.get('/registro', requireAuth, async (req, res) => {
+  if (!req.usuario.is_admin) return res.status(403).json({ erro: 'Só administrador pode ver o registro de alterações.' });
+  const limite = Math.min(500, Math.max(1, Number(req.query.limite) || 200));
+  const antes = /^\d{1,9}$/.test(String(req.query.antes || '')) ? Number(req.query.antes) : null;
+  try {
+    const r = await pool.query(
+      `/* registro:listar */ SELECT r.id, r.acao, r.alvo, r.detalhe, r.criado_em, r.usuario_id,
+              COALESCE(u.nome, r.usuario_email) AS quem
+       FROM registro_alteracoes r LEFT JOIN usuarios u ON u.id = r.usuario_id
+       WHERE ($2::int IS NULL OR r.id < $2) ORDER BY r.id DESC LIMIT $1`,
+      [limite, antes]);
+    res.json({ itens: r.rows });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ erro: 'Erro ao ler o registro de alterações.' });
   }
 });
 

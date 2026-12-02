@@ -8,6 +8,7 @@ const { pool, runMigrations } = require('./db');
 const { requireAuth } = require('./middleware/auth');
 const { limiteRotasPesadas } = require('./middleware/limiteRotasPesadas');
 const { registrarRequisicoesLentas } = require('./middleware/requisicaoLenta');
+const { registrarAlteracoes } = require('./middleware/registroAlteracoes');
 const compression = require('compression');
 
 const authRoutes = require('./routes/auth');
@@ -83,6 +84,9 @@ app.use((req, res, next) => {
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
 });
+// Quem mudou o quê (registro_alteracoes) e "[negado]" no log pra 401 com token, 403 e 429
+// (middleware/registroAlteracoes.js) - antes das rotas, grava depois da resposta.
+app.use(registrarAlteracoes());
 // A maioria das rotas manda JSON pequeno (já processado no cliente) - 1mb é
 // mais que suficiente e limita o corpo aceito por rotas públicas (login) antes
 // mesmo de autenticar. Só duas rotas mandam payload grande de verdade: a
