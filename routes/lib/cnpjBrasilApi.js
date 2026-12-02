@@ -105,7 +105,12 @@ function brasilApiParaFormatoRadar(d) {
 }
 
 async function buscarNaBrasilApi(cnpj) {
-  const resp = await fetch(`${BRASILAPI_BASE}/api/cnpj/v1/${cnpj}`, { signal: AbortSignal.timeout(8000) });
+  // User-Agent próprio: a BrasilAPI responde 403 ao padrão do Node ("node") - por isso, até 12/2026,
+  // nenhuma ficha mascarada foi completada (sócio abreviado e telefone escondido ficavam como vieram).
+  const resp = await fetch(`${BRASILAPI_BASE}/api/cnpj/v1/${cnpj}`, {
+    headers: { 'User-Agent': 'CortagRevolutionTools/1.0', Accept: 'application/json' },
+    signal: AbortSignal.timeout(8000),
+  });
   if (resp.status === 404) {
     const erro = new Error('CNPJ não encontrado na base da Receita Federal.');
     erro.naoEncontrado = true;
