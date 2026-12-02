@@ -195,6 +195,57 @@ async function query(sql, params = []) {
   // igual independente de indentação/quebra de linha.
   const s = sql.replace(/\s+/g, ' ').toUpperCase();
   if (s.includes('HEALTH:BANCO')) return { rows: [{ '?column?': 1 }], rowCount: 1 };
+  // "Consultar pedido" (routes/pedidosOficiais.js /consulta)
+  if (s.includes('/* CONSULTA-PEDIDOS:ERP */')) {
+    const desde = (() => { const d = new Date(); d.setUTCDate(d.getUTCDate() - Number(params[0])); return d.toISOString().slice(0, 10); })();
+    const porNr = new Map();
+    for (const it of pedidosOficiaisItens) {
+      if (!porNr.has(it.nr_pedido)) porNr.set(it.nr_pedido, []);
+      porNr.get(it.nr_pedido).push(it);
+    }
+    const rows = [];
+    for (const [nr, its] of porNr) {
+      const dia = (v) => (v ? String(v).slice(0, 10) : null);
+      const fat = its.filter(i => i.status === 'faturado');
+      const cart = its.filter(i => i.status !== 'faturado');
+      const datas = its.flatMap(i => [dia(i.data_implantacao), dia(i.data_faturamento)]).filter(Boolean).sort();
+      if (!datas.length || datas[datas.length - 1] < desde) continue;
+      const impl = its.map(i => dia(i.data_implantacao)).filter(Boolean).sort();
+      const fatDias = fat.map(i => dia(i.data_faturamento)).filter(Boolean).sort();
+      const soma = (l) => l.reduce((t, i) => t + Number(i.valor || 0), 0);
+      rows.push({
+        nr_pedido: nr, codigo: its.map(i => i.cliente_codigo_oficial).sort()[0], implantacao: impl[0] || null,
+        faturado_em: fatDias[fatDias.length - 1] || null, total: soma(its), valor_faturado: soma(fat), valor_carteira: soma(cart),
+        produtos: new Set(its.map(i => i.codigo_sku)).size, produtos_carteira: new Set(cart.map(i => i.codigo_sku)).size,
+        notas: [...new Set(fat.map(i => i.nota_fiscal).filter(Boolean))], transportadora: fat.map(i => i.transportadora).filter(Boolean)[0] || null,
+        parcial: its.some(i => i.situacao_pedido === 'Atendido Parcial'), skus: [...new Set(its.map(i => i.codigo_sku))],
+      });
+    }
+    return { rows };
+  }
+  if (s.includes('/* CONSULTA-PEDIDOS:PENDENTES */')) return { rows: pedidosPendentesPagamento.map(p => ({ ...p })) };
+  if (s.includes('/* CONSULTA-PEDIDOS:TITULOS */')) return { rows: [...new Set(titulosAvistaPendentes.map(t => t.titulo))].map(titulo => ({ titulo })) };
+  if (s.includes('/* CONSULTA-PEDIDOS:BLOQUEADOS */')) {
+    const fat = new Set(pedidosOficiaisItens.filter(i => i.status === 'faturado').map(i => String(i.nr_pedido)));
+    return { rows: pedidosBloqueados.filter(b => !fat.has(String(b.nr_pedido)))
+      .map(b => ({ ...b, recebido_em: b.recebido_em ? new Date(b.recebido_em).toISOString().slice(0, 10) : null })) };
+  }
+  if (s.includes('/* CONSULTA-PEDIDOS:APP */')) {
+    const [usuarioId] = params;
+    return { rows: pedidos.filter(p => p.origem === 'app' && String(p.usuario_id) === String(usuarioId)).map(p => {
+      const c = clientes.find(x => x.id === p.cliente_id) || {};
+      const its = pedidoItens.filter(i => i.pedido_id === p.id);
+      return { id: p.id, data_pedido: p.data_pedido, dia: String(p.data_pedido).slice(0, 10), cliente_id: c.id, cliente_nome: c.nome,
+        codigo_oficial: c.codigo_oficial || null, total: its.reduce((t, i) => t + Number(i.quantidade) * Number(i.preco_unitario), 0),
+        skus: [...new Set(its.map(i => (produtos.find(pr => pr.id === i.produto_id) || {}).codigo_sku).filter(Boolean))] };
+    }) };
+  }
+  if (s.includes('/* CONSULTA-PEDIDOS:CLIENTES */')) {
+    const cods = params[0].map(String);
+    const vistos = new Set();
+    return { rows: clientes.slice().sort((a, b) => a.id - b.id).filter(c => c.codigo_oficial && cods.includes(String(c.codigo_oficial)) && !vistos.has(c.codigo_oficial) && vistos.add(c.codigo_oficial))
+      .map(c => ({ id: c.id, nome: c.nome, codigo_oficial: c.codigo_oficial })) };
+  }
   // bloco "Objetivo do ano": uma linha por (chave, loja) - grupo pelo
   // matriz_grupo (Rede inclusive) ou "#<id>" (routes/clientesClassificatorio.js)
   if (s.includes('/* OBJETIVOS-ANO */')) {

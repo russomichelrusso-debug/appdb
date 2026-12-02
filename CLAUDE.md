@@ -2008,6 +2008,22 @@ no `git add`, mas **o upload pelo site do GitHub passa por cima dele**.
     que voltou). O acordo só é gravado (acompanhamento no card) depois que o representante assina. Testado no app local com foto
     simulada (folha girada/inclinada) e PDF; **não testado com foto real de celular** (papel curvo, impressão com margem reduzida).
 
+- **Ao abrir o app: continuar ou começar novo + Consultar pedido** (12/2026, opções A + A2 + A3 e D + D2 + E dos mockups "Cortag ·
+  Abrir o app: continuar ou começar + consultar pedido", recomendação aceita pelo usuário). **Pop-up "Você tinha trabalho aberto"**
+  (`#retomarModal`, `initRetomar`/`tentarRetomar`/`comecarNovo`, `index.html`): só quando há levantamento ou orçamento aberto e o app
+  ficou fechado ou em segundo plano mais de **30 min** (`RETOMAR_APOS_MS`, último uso em `cortagUltimoUso_v1`); aberto por link
+  (Dashboard, Compartilhar, QR do tablet, #novidades) ou com outra janela/câmera aberta não pergunta. "Continuar" vai pra aba; "Começar
+  novo" pergunta só pelo que não está salvo (levantamento: Salvar e fechar | Descartar; orçamento: **Guardar rascunho** | Descartar) e
+  se o novo é Pedido ou Levantamento, limpa e abre o seletor de cliente. Rascunho do orçamento: `cortagRascunhosOrcamento_v1`, **7 dias**,
+  aparece em 🧾 Pedidos (Abrir/✕) com itens e contexto, sai no logout. **Consultar pedido** (⋯ Atalhos e o "Só vou consultar um pedido"
+  do pop-up; `#consultaPedidosModal`): `GET /api/pedidos-oficiais/consulta` (`routes/lib/consultaPedidos.js`, limite de rota de
+  cliente) = **todos os pedidos do ERP dos últimos 60 dias** + os pedidos do app **do vendedor logado**, ligados ao do ERP pelo código
+  do cliente, implantação de 7 dias antes a 45 depois e produto em comum (promocional = base; mais produtos em comum vence, depois a
+  data mais perto). Situação: bloqueado > à vista aguardando > faturado/em parte/em carteira; app ainda não no ERP mostra "relatório
+  até DD/MM". Busca por cliente/fantasia/nº/NF, filtros, detalhe com NF, transportadora, o que falta, Rastrear, Abrir no cliente e
+  "Mandar a situação no WhatsApp" (comprador cadastrado; senão compartilhar/copiar). Cópia `cortagConsultaPedidos_v1` (abre sem
+  internet). A lista 🧾 Pedidos mostra o selo de faturamento do pedido do app ligado ("Nº 676003 · ✓ Faturado…").
+
 ## O que já tentamos e não deu certo
 
 - **Simplificar o PDF do orçamento removendo o detalhe de IPI/ST** (colunas e linhas de imposto

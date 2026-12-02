@@ -6212,6 +6212,356 @@
       margin-top: 2px;
     }
 
+    /* ---- Continuar ou começar novo (ao abrir o app) e Consultar pedido (12/2026) ---- */
+    .retomarCard {
+      max-width: 440px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    @media (max-width: 699px) {
+      .minimodal.retomar {
+        align-items: flex-end;
+        padding: 0;
+      }
+
+      .minimodal.retomar .retomarCard {
+        max-width: none;
+        border-radius: var(--r-lg) var(--r-lg) 0 0;
+        padding-bottom: calc(20px + env(safe-area-inset-bottom));
+      }
+    }
+
+    .retomarItem {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      text-align: left;
+      background: var(--white);
+      color: var(--ink);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-md);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .retomarIcone {
+      flex: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--accent-bg);
+      color: var(--red-texto);
+    }
+
+    .retomarIcone svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .retomarTexto {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .retomarTexto small {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--red-texto);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .retomarTexto b {
+      font-size: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .retomarTexto span {
+      font-size: 13px;
+      color: var(--gray);
+    }
+
+    .retomarSeguir {
+      flex: none;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--red-texto);
+    }
+
+    .retomarAcoes {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .retomarAcoes button {
+      min-height: 48px;
+      width: 100%;
+    }
+
+    .retomarTopo {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin: -8px 0 6px -10px;
+    }
+
+    .retomarTopo h3 {
+      margin: 0;
+    }
+
+    .retomarVoltar,
+    .consultaFechar {
+      width: 44px;
+      height: 44px;
+      flex: none;
+      border: none;
+      background: none;
+      color: var(--ink);
+      font-size: 22px;
+      cursor: pointer;
+    }
+
+    .retomarBloco {
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-md);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .retomarBloco b {
+      display: block;
+      font-size: 14px;
+    }
+
+    .retomarBloco span {
+      display: block;
+      font-size: 13px;
+      color: var(--gray);
+      margin-bottom: 8px;
+    }
+
+    .retomarBloco .segmented button,
+    .retomarTipo button {
+      min-height: 40px;
+    }
+
+    .minimodal-card .retomarNota {
+      font-size: 12px;
+      margin: 6px 0 0;
+    }
+
+    .minimodal-card .retomarRotulo {
+      font-size: 14px;
+      color: var(--ink);
+      margin: 8px 0 6px;
+    }
+
+    .consultaCard {
+      max-width: 560px;
+      height: min(86vh, 900px);
+      display: flex;
+      flex-direction: column;
+      padding: 14px 16px 12px;
+    }
+
+    .consultaTopo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .consultaTopo h3 {
+      margin: 0;
+    }
+
+    .consultaBusca input {
+      width: 100%;
+      min-height: 46px;
+      padding: 0 14px;
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      background: var(--white);
+      color: var(--ink);
+      font-size: 15px;
+    }
+
+    .consultaFiltros {
+      margin: 10px 0 6px;
+      flex: none;
+    }
+
+    .consultaFiltros button {
+      min-height: 40px;
+    }
+
+    .minimodal-card .consultaInfo {
+      font-size: 12px;
+      margin: 0 0 8px;
+    }
+
+    .consultaLista {
+      flex: 1;
+      overflow-y: auto;
+      margin: 0 -4px;
+      padding: 0 4px;
+    }
+
+    .cpLinha {
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-sm);
+      margin-bottom: 8px;
+      background: var(--white);
+    }
+
+    .cpLinha.aberta {
+      border-color: var(--ink);
+    }
+
+    .cpResumo {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      width: 100%;
+      padding: 10px 12px;
+      text-align: left;
+      border: none;
+      background: none;
+      color: var(--ink);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .cpTopo {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .cpTopo b {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cpTopo span {
+      flex: none;
+    }
+
+    .cpMeta {
+      font-size: 12px;
+      color: var(--gray);
+    }
+
+    .cpSelo,
+    .pedidoSalvoItem .cpSelo {
+      display: inline-block;
+      align-self: flex-start;
+      margin-top: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.35;
+      background: var(--neutral-2);
+      color: var(--ink);
+    }
+
+    .cpSelo[data-tipo="ok"] {
+      background: var(--success-bg);
+      color: var(--success);
+    }
+
+    .cpSelo[data-tipo="warn"] {
+      background: var(--warning-bg);
+      color: var(--warning);
+    }
+
+    .cpSelo[data-tipo="err"] {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .cpSelo[data-tipo="info"] {
+      background: var(--info-bg);
+      color: var(--info);
+    }
+
+    .cpDetalhe {
+      padding: 0 12px 12px;
+      font-size: 13px;
+    }
+
+    .cpDetalhe ul {
+      list-style: none;
+      margin: 0 0 10px;
+      padding: 0;
+    }
+
+    .cpDetalhe li {
+      padding: 6px 0;
+      border-top: 1px solid var(--hairline);
+    }
+
+    .cpDetalhe li small {
+      display: block;
+      color: var(--gray);
+      font-size: 12px;
+    }
+
+    .cpAcoes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .cpAcoes button {
+      flex: 1 1 140px;
+      min-height: 44px;
+      margin: 0;
+    }
+
+    .consultaMais {
+      width: 100%;
+      min-height: 44px;
+    }
+
+    .pedidoSalvoAcoes {
+      display: flex;
+      gap: 6px;
+      flex: none;
+    }
+
+    .pedidoSalvoItem button.pedidoSalvoApagar {
+      background: none;
+      color: var(--gray);
+      padding: 0 10px;
+      min-width: 44px;
+    }
+
+    .histCard.histCardDestaque {
+      outline: 2px solid var(--red);
+      outline-offset: 2px;
+    }
+
     .pedidoSalvoItem {
       display: flex;
       align-items: center;
@@ -13146,6 +13496,16 @@
             </svg>
             <span>Salesforce</span>
           </a>
+          <a class="atalhoItem" role="menuitem" href="#" id="consultarPedidoLink" aria-label="Consultar pedido: se já faturou, se está em carteira ou bloqueado"
+            title="Consultar pedido">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round">
+              <path d="M3 6h11v10H3zM14 10h4l3 3v3h-7" />
+              <circle cx="7" cy="18" r="1.6" />
+              <circle cx="17" cy="18" r="1.6" />
+            </svg>
+            <span>Consultar pedido</span>
+          </a>
           <a class="atalhoItem" role="menuitem" href="#" id="conectarTabletLink" aria-label="Conectar tablet: o orçamento aparece ao vivo no tablet, virado pro cliente"
             title="Conectar tablet como tela do cliente">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -14122,6 +14482,32 @@
       </div>
     </div>
 
+
+    <!-- Ao abrir o app com trabalho aberto: continuar ou começar novo (initRetomar) -->
+    <div class="minimodal retomar hidden" id="retomarModal">
+      <div class="minimodal-card retomarCard" role="dialog" aria-modal="true" aria-labelledby="retomarTitulo" id="retomarCorpo"></div>
+    </div>
+
+    <!-- Consultar pedido: faturou? em carteira? bloqueado? (initConsultaPedidos) -->
+    <div class="minimodal hidden" id="consultaPedidosModal">
+      <div class="minimodal-card consultaCard" role="dialog" aria-modal="true" aria-labelledby="consultaTitulo">
+        <div class="consultaTopo">
+          <h3 id="consultaTitulo">Consultar pedido</h3>
+          <button type="button" class="consultaFechar" id="consultaFecharBtn" aria-label="Fechar">✕</button>
+        </div>
+        <label class="consultaBusca"><span class="srOnly">Buscar pedido por cliente, número ou nota fiscal</span>
+          <input type="search" id="consultaBuscaInput" placeholder="Cliente, nº do pedido ou NF" autocomplete="off"></label>
+        <div class="segmented segmented--scroll consultaFiltros" id="consultaFiltros" role="group" aria-label="Filtrar pedidos">
+          <button type="button" data-f="todos" class="active" aria-pressed="true">Todos</button>
+          <button type="button" data-f="faturado" aria-pressed="false">Faturados</button>
+          <button type="button" data-f="carteira" aria-pressed="false">Em carteira</button>
+          <button type="button" data-f="problema" aria-pressed="false">Com problema</button>
+          <button type="button" data-f="app" aria-pressed="false">Só no app</button>
+        </div>
+        <p class="consultaInfo" id="consultaInfo"></p>
+        <div class="consultaLista" id="consultaLista"></div>
+      </div>
+    </div>
     <!-- Lista do cliente (texto, foto ou PDF) -> conferência -> orçamento (initListaCliente) -->
     <div class="minimodal hidden" id="listaClienteModal">
       <div class="minimodal-card lcCard" role="dialog" aria-modal="true" aria-labelledby="lcTitulo">
@@ -26647,7 +27033,7 @@
       function atualizarBotaoPedidosSalvos() {
         const btn = document.getElementById('precosPedidosSalvosBtn');
         if (!btn) return;
-        const n = state.levCliente ? pedidosSalvosDoCliente(state.levCliente.id).length : 0;
+        const n = state.levCliente ? pedidosSalvosDoCliente(state.levCliente.id).length + rascunhosDoCliente(state.levCliente.id).length : 0;
         btn.querySelector('.clienteAcaoNum').textContent = n || '';
         btn.setAttribute('aria-label', `Pedidos salvos desse cliente (${n}): reabrir pra alterar`);
       }
@@ -26689,6 +27075,17 @@
             ? `Sem conexão — lista de ${escapeHtml(dataHoraCurta(pedidosSalvos.atualizadoEm))}. A alteração vai pro servidor sozinha quando a rede voltar.`
             : 'Sem conexão e sem cópia da lista neste aparelho. O arquivo CSV abre mesmo assim.'}</div>`;
         }
+        const rascunhos = cliente ? rascunhosDoCliente(cliente.id) : lerRascunhosOrcamento();
+        const rascunhosHtml = rascunhos.map(r => `<div class="pedidoSalvoItem">
+            <div>
+              <b>Rascunho · ${cliente ? '' : escapeHtml(r.cliente ? r.cliente.nome : 'sem cliente') + ' · '}${escapeHtml(dataHoraCurta(new Date(r.em).toISOString()))}</b>
+              <span>${plural(r.itens.length, 'produto', 'produtos')} · ${brl(r.total)} · some em ${RASCUNHO_ORC_DIAS} dias</span>
+            </div>
+            <div class="pedidoSalvoAcoes">
+              <button type="button" data-abrir-rascunho="${escapeHtml(r.id)}">Abrir</button>
+              <button type="button" class="pedidoSalvoApagar" data-apagar-rascunho="${escapeHtml(r.id)}" aria-label="Apagar o rascunho">✕</button>
+            </div>
+          </div>`).join('');
         const itensHtml = lista.map(p => {
           const aberto = pedidoEditando && (String(pedidoEditando.id) === String(p.id) || (p.pendente && pedidoEditando.idEnvio === p.idEnvio));
           const nItens = p.itens.length;
@@ -26696,18 +27093,22 @@
             <div>
               <b>${cliente ? '' : escapeHtml(p.cliente_nome) + ' · '}${escapeHtml(dataHoraCurta(p.data_pedido))}${p.pendente ? ' · ainda não enviado' : ''}${p.alteracaoPendente ? ' · alteração ainda não enviada' : ''}${aberto ? ' · aberto' : ''}</b>
               <span>${nItens} ${nItens === 1 ? 'produto' : 'produtos'} · ${brl(totalDoPedidoSalvo(p))}${p.atualizado_em ? ' · alterado ' + escapeHtml(dataHoraCurta(p.atualizado_em)) : ''}</span>
+              ${seloDoPedidoSalvo(p)}
             </div>
             <button type="button" data-abrir-pedido="${escapeHtml(String(p.id))}">${aberto ? 'Reabrir' : 'Abrir'}</button>
           </div>`;
         }).join('');
-        document.getElementById('pedidosSalvosLista').innerHTML = topo + (itensHtml || (estado === 'offline' && !pedidosSalvos ? ''
+        document.getElementById('pedidosSalvosLista').innerHTML = topo + rascunhosHtml + (itensHtml || (rascunhosHtml ? '' : estado === 'offline' && !pedidosSalvos ? ''
           : `<div class="lev-empty">${cliente ? 'Nenhum pedido fechado no app pra esse cliente' : 'Nenhum pedido fechado no app'} nos últimos ${dias} dias.</div>`));
       }
       async function abrirPedidosSalvos(cliente) {
         pedidosSalvosCliente = cliente || null;
         document.getElementById('pedidosSalvosModal').classList.remove('hidden');
         renderListaPedidosSalvos('carregando');
+        if (!consultaPed) consultaPed = lerConsultaGuardada();
+        const consulta = !consultaPed || Date.now() - consultaPed.em > 10 * 60 * 1000 ? atualizarConsultaPedidos() : null;
         const ok = await atualizarPedidosSalvos();
+        if (consulta) await consulta;
         if (!document.getElementById('pedidosSalvosModal').classList.contains('hidden')) renderListaPedidosSalvos(ok ? null : 'offline');
       }
       function fecharPedidosSalvos() {
@@ -26899,6 +27300,10 @@
             renderListaPedidosSalvos(null);
             return;
           }
+          const abrirR = e.target.closest('[data-abrir-rascunho]');
+          if (abrirR) { abrirRascunhoOrcamento(abrirR.dataset.abrirRascunho); return; }
+          const apagarR = e.target.closest('[data-apagar-rascunho]');
+          if (apagarR) { apagarRascunhoOrcamento(apagarR.dataset.apagarRascunho); renderListaPedidosSalvos(null); return; }
           const btn = e.target.closest('[data-abrir-pedido]');
           if (!btn) return;
           const pedido = todosPedidosSalvos().find(p => String(p.id) === btn.dataset.abrirPedido);
@@ -26911,6 +27316,538 @@
           input.value = ''; // deixa abrir o mesmo arquivo de novo
           if (arquivo) await abrirCsvDePedido(arquivo);
         });
+      }
+
+      // ---------------- Continuar ou começar novo, ao abrir o app (12/2026) ----------------
+      // Pedido do usuário: o levantamento e o orçamento ficam guardados mesmo com o
+      // app fechado; ao abrir, perguntar "continuar ou começar novo" e seguir pra
+      // escolher o cliente. Mockups "Cortag · Abrir o app: continuar ou começar +
+      // consultar pedido" (A + A2 + A3, a recomendação aceita). Aparece só quando o
+      // app ficou fechado (ou em segundo plano) mais de RETOMAR_APOS_MS e há algo
+      // aberto; aberto por link (Dashboard, Compartilhar do WhatsApp, QR do tablet)
+      // não pergunta. "Começar novo" decide o que fazer com o aberto (levantamento:
+      // salvar ou descartar; orçamento: guardar rascunho ou descartar), limpa tudo e
+      // abre o seletor de cliente na aba escolhida.
+      const RETOMAR_APOS_MS = 30 * 60 * 1000;
+      const ULTIMO_USO_LS_KEY = 'cortagUltimoUso_v1';
+      const ICONE_RETOMAR_LEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" /><rect x="9" y="3" width="6" height="4" rx="1" /><path d="M9 14l2 2 4-4" /></svg>';
+      const ICONE_RETOMAR_ORC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" /><path d="M3 6h18M16 10a4 4 0 01-8 0" /></svg>';
+      let retomarNovo = null; // passo "Começar novo": { lev: 'salvar'|'descartar', orc: 'rascunho'|'descartar', tipo: 'pedido'|'lev' }
+      let retomarDesde = 0;
+      let comecandoNovo = false;
+      function marcarUltimoUso() {
+        try { localStorage.setItem(ULTIMO_USO_LS_KEY, String(Date.now())); } catch (e) { }
+      }
+      function lerUltimoUso() {
+        try { return Number(localStorage.getItem(ULTIMO_USO_LS_KEY)) || 0; } catch (e) { return 0; }
+      }
+      // o que está aberto: levantamento com contagem e orçamento com produtos
+      function trabalhoAberto() {
+        const r = {};
+        if (state.survey.length) r.lev = { n: state.survey.length, naoSalvo: !levantamentoIgualAoSalvo() };
+        if (state.cart.length) {
+          let total = 0;
+          try { total = cartTotals().total; } catch (e) { }
+          r.orc = { n: state.cart.length, total, salvo: !!pedidoSalvoDoOrcamento(), editando: !!pedidoEditando };
+        }
+        return r;
+      }
+      function quandoFoi(ms) {
+        const d = new Date(ms);
+        const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        const dia = (x) => x.toLocaleDateString('en-CA');
+        const ontem = new Date();
+        ontem.setDate(ontem.getDate() - 1);
+        if (dia(d) === dia(new Date())) return `hoje às ${hora}`;
+        if (dia(d) === dia(ontem)) return `ontem às ${hora}`;
+        return `em ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${hora}`;
+      }
+      function plural(n, um, varios) { return `${n} ${n === 1 ? um : varios}`; }
+      function segRetomar(campo, valor, opcoes, rotulo) {
+        return `<div class="segmented" role="radiogroup" aria-label="${escapeHtml(rotulo)}">${opcoes.map(([v, t]) =>
+          `<button type="button" role="radio" aria-checked="${v === valor}" class="${v === valor ? 'active' : ''}" data-retomar-opcao="${campo}" data-v="${v}">${escapeHtml(t)}</button>`).join('')}</div>`;
+      }
+      function renderRetomar() {
+        const corpo = document.getElementById('retomarCorpo');
+        const aberto = trabalhoAberto();
+        const cli = state.levCliente ? state.levCliente.nome : 'Sem cliente escolhido';
+        if (!retomarNovo) {
+          const item = (alvo, icone, tipo, linha) => `<button type="button" class="retomarItem" data-retomar="${alvo}">
+            <span class="retomarIcone">${icone}</span>
+            <span class="retomarTexto"><small>${tipo}</small><b>${escapeHtml(cli)}</b><span>${escapeHtml(linha)}</span></span>
+            <span class="retomarSeguir">Continuar ›</span></button>`;
+          const o = aberto.orc;
+          corpo.innerHTML = `<h3 id="retomarTitulo">Você tinha trabalho aberto</h3>
+            <p>${retomarDesde ? `App fechado ${escapeHtml(quandoFoi(retomarDesde))}` : 'Continue de onde parou ou comece outro atendimento.'}</p>
+            ${aberto.lev ? item('lev', ICONE_RETOMAR_LEV, 'Levantamento', `${plural(aberto.lev.n, 'item contado', 'itens contados')} · ${aberto.lev.naoSalvo ? 'não salvo' : 'salvo'}`) : ''}
+            ${o ? item('orc', ICONE_RETOMAR_ORC, 'Orçamento', `${plural(o.n, 'produto', 'produtos')} · ${brl(o.total)} · ${o.salvo ? 'pedido já salvo' : o.editando ? 'alteração do pedido não gravada' : 'não finalizado'}`) : ''}
+            <div class="retomarAcoes">
+              <button type="button" class="btnPrimary" data-retomar="novo">＋ Começar novo · escolher cliente</button>
+              <button type="button" class="fileBtn" data-retomar="consultar">Só vou consultar um pedido</button>
+            </div>`;
+          return;
+        }
+        const lev = aberto.lev && aberto.lev.naoSalvo;
+        const orc = aberto.orc && !aberto.orc.salvo;
+        corpo.innerHTML = `<div class="retomarTopo"><button type="button" class="retomarVoltar" data-retomar="voltar" aria-label="Voltar">‹</button>
+            <h3 id="retomarTitulo">Começar novo</h3></div>
+          <p class="retomarRotulo">${lev || orc ? 'O que fazer com o que estava aberto?' : 'O que estava aberto já está salvo.'}</p>
+          ${lev ? `<div class="retomarBloco"><b>Levantamento · ${escapeHtml(cli)}</b><span>${plural(aberto.lev.n, 'item contado', 'itens contados')}, não salvo</span>
+            ${segRetomar('lev', retomarNovo.lev, [['salvar', 'Salvar e fechar'], ['descartar', 'Descartar']], 'Levantamento não salvo')}</div>` : ''}
+          ${orc ? `<div class="retomarBloco"><b>Orçamento · ${escapeHtml(cli)}</b><span>${plural(aberto.orc.n, 'produto', 'produtos')} · ${brl(aberto.orc.total)}</span>
+            ${segRetomar('orc', retomarNovo.orc, [['rascunho', 'Guardar rascunho'], ['descartar', 'Descartar']], 'Orçamento não finalizado')}
+            <p class="retomarNota">${retomarNovo.orc === 'rascunho' ? `O rascunho fica ${RASCUNHO_ORC_DIAS} dias em 🧾 Pedidos do cliente.` : 'Os produtos do orçamento saem do aparelho.'}</p></div>` : ''}
+          <p class="retomarRotulo">O novo vai ser</p>
+          <div class="retomarTipo">${segRetomar('tipo', retomarNovo.tipo, [['pedido', 'Pedido'], ['lev', 'Levantamento']], 'Tipo do novo atendimento')}</div>
+          <div class="retomarAcoes"><button type="button" class="btnPrimary" data-retomar="seguir">Escolher cliente ›</button></div>`;
+      }
+      function retomarAberto() { return !document.getElementById('retomarModal').classList.contains('hidden'); }
+      function fecharRetomar() {
+        document.getElementById('retomarModal').classList.add('hidden');
+        retomarNovo = null;
+      }
+      // Outra tela no meio (janela aberta, câmera, vitrine, voz): não interrompe
+      function telaOcupada() {
+        if (document.querySelector('.minimodal:not(.hidden)')) return true;
+        return ['vitrine', 'modoLeitor', 'etqCam', 'vozLev', 'scannerModal'].some(id => {
+          const el = document.getElementById(id);
+          return el && !el.classList.contains('hidden') && el.offsetParent !== null;
+        });
+      }
+      function tentarRetomar(desde) {
+        if (retomarAberto() || telaOcupada()) return;
+        const aberto = trabalhoAberto();
+        if (!aberto.lev && !aberto.orc) return;
+        retomarDesde = desde || 0;
+        retomarNovo = null;
+        renderRetomar();
+        document.getElementById('retomarModal').classList.remove('hidden');
+        const primeiro = document.querySelector('#retomarCorpo button');
+        if (primeiro) primeiro.focus();
+      }
+      async function comecarNovo() {
+        if (comecandoNovo || !retomarNovo) return;
+        comecandoNovo = true;
+        try {
+          const escolha = retomarNovo;
+          const aberto = trabalhoAberto();
+          fecharRetomar();
+          if (aberto.lev && aberto.lev.naoSalvo && escolha.lev === 'salvar') {
+            await saveLevantamento();
+            // sem cliente e o vendedor fechou o seletor, ou erro ao salvar: fica tudo como estava
+            if (!levantamentoIgualAoSalvo()) return;
+          }
+          let guardou = false;
+          if (aberto.orc && !aberto.orc.salvo && escolha.orc === 'rascunho') {
+            guardou = guardarRascunhoOrcamento();
+            if (!guardou && !await askConfirm('Não deu pra guardar o rascunho (aparelho sem espaço). Descartar o orçamento assim mesmo?', 'Descartar', { perigo: true })) return;
+          }
+          esvaziarOrcamento();
+          state.survey = [];
+          state.levLoadedId = null;
+          state.levLoadedName = null;
+          renderLevList();
+          setLevCliente(null); // grava o rascunho do levantamento (vazio) e atualiza os cards
+          refreshLevSaveInfo();
+          renderResults();
+          renderCartBar();
+          if (guardou) showToast('Orçamento guardado como rascunho em 🧾 Pedidos');
+          await activateMainTab(escolha.tipo === 'lev' ? 'levantamento' : 'precos');
+          const cliente = await openClientPicker();
+          if (cliente && cliente !== LIMPAR_CLIENTE) setLevCliente(cliente);
+        } finally {
+          comecandoNovo = false;
+        }
+      }
+      // Liga a janela e o relógio do "último uso". Devolve quando o app foi usado
+      // por último antes desta abertura (0 = nunca).
+      function initRetomar() {
+        const desde = lerUltimoUso();
+        marcarUltimoUso();
+        const modal = document.getElementById('retomarModal');
+        modal.addEventListener('click', async (e) => {
+          if (e.target === modal) { fecharRetomar(); return; } // tocar fora = continuar onde estava
+          const opcao = e.target.closest('[data-retomar-opcao]');
+          if (opcao && retomarNovo) {
+            retomarNovo[opcao.dataset.retomarOpcao] = opcao.dataset.v;
+            renderRetomar();
+            const igual = document.querySelector(`#retomarCorpo [data-retomar-opcao="${opcao.dataset.retomarOpcao}"][data-v="${opcao.dataset.v}"]`);
+            if (igual) igual.focus();
+            return;
+          }
+          const btn = e.target.closest('[data-retomar]');
+          if (!btn) return;
+          const acao = btn.dataset.retomar;
+          if (acao === 'lev' || acao === 'orc') {
+            fecharRetomar();
+            await activateMainTab(acao === 'lev' ? 'levantamento' : 'precos');
+          } else if (acao === 'novo') {
+            const aberto = trabalhoAberto();
+            retomarNovo = { lev: 'salvar', orc: 'rascunho', tipo: aberto.lev && !aberto.orc ? 'lev' : 'pedido' };
+            renderRetomar();
+            const voltar = document.querySelector('#retomarCorpo [data-retomar="voltar"]');
+            if (voltar) voltar.focus();
+          } else if (acao === 'voltar') {
+            retomarNovo = null;
+            renderRetomar();
+          } else if (acao === 'seguir') {
+            comecarNovo();
+          } else if (acao === 'consultar') {
+            fecharRetomar();
+            abrirConsultaPedidos();
+          }
+        });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && retomarAberto()) fecharRetomar(); });
+        // app em segundo plano (celular bloqueado, outro app) e de volta depois de um tempo
+        let escondidoEm = 0;
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') { escondidoEm = Date.now(); marcarUltimoUso(); return; }
+          const fora = escondidoEm ? Date.now() - escondidoEm : 0;
+          const quando = escondidoEm;
+          escondidoEm = 0;
+          marcarUltimoUso();
+          if (fora > RETOMAR_APOS_MS) tentarRetomar(quando);
+        });
+        window.addEventListener('pagehide', marcarUltimoUso);
+        setInterval(() => { if (document.visibilityState === 'visible') marcarUltimoUso(); }, 60000);
+        return desde;
+      }
+
+      // ---- Rascunho do orçamento (o "Guardar rascunho" do Começar novo) ----
+      // Fica no aparelho RASCUNHO_ORC_DIAS dias e aparece em 🧾 Pedidos do cliente
+      // (ou na lista de todos, sem cliente), com Abrir e ✕. Abrir põe os produtos e
+      // o contexto (estado, canal, prazo, descontos, preço editado) de volta.
+      const RASCUNHOS_ORC_LS_KEY = 'cortagRascunhosOrcamento_v1';
+      const RASCUNHO_ORC_DIAS = 7;
+      function lerRascunhosOrcamento() {
+        let lista = [];
+        try { lista = JSON.parse(localStorage.getItem(RASCUNHOS_ORC_LS_KEY)) || []; } catch (e) { lista = []; }
+        const limite = Date.now() - RASCUNHO_ORC_DIAS * 864e5;
+        return Array.isArray(lista) ? lista.filter(r => r && r.em > limite && Array.isArray(r.itens) && r.itens.length) : [];
+      }
+      function gravarRascunhosOrcamento(lista) {
+        try {
+          if (lista.length) localStorage.setItem(RASCUNHOS_ORC_LS_KEY, JSON.stringify(lista.slice(0, 20)));
+          else localStorage.removeItem(RASCUNHOS_ORC_LS_KEY);
+          return true;
+        } catch (e) { return false; }
+      }
+      function guardarRascunhoOrcamento() {
+        const c = state.levCliente;
+        let total = 0;
+        try { total = cartTotals().total; } catch (e) { }
+        const r = {
+          id: 'r' + Date.now(), em: Date.now(), total,
+          cliente: c ? { id: c.id, nome: c.nome, documento: c.documento, classificatorio_tipo: c.classificatorio_tipo,
+            classificatorio_desconto: c.classificatorio_desconto, codigo_oficial: c.codigo_oficial } : null,
+          itens: state.cart.map(it => ({ cod: String(it.cod), qty: Number(it.qty) })),
+          contexto: contextoDoOrcamento(),
+        };
+        const ok = gravarRascunhosOrcamento([r, ...lerRascunhosOrcamento()]);
+        atualizarBotaoPedidosSalvos();
+        return ok;
+      }
+      function rascunhosDoCliente(clienteId) {
+        return lerRascunhosOrcamento().filter(r => r.cliente && String(r.cliente.id) === String(clienteId));
+      }
+      function apagarRascunhoOrcamento(id) {
+        gravarRascunhosOrcamento(lerRascunhosOrcamento().filter(r => r.id !== id));
+        atualizarBotaoPedidosSalvos();
+      }
+      async function abrirRascunhoOrcamento(id) {
+        const r = lerRascunhosOrcamento().find(x => x.id === id);
+        if (!r) return;
+        const itens = r.itens.filter(it => productByCod(it.cod));
+        if (!itens.length) { showToast('Nenhum produto desse rascunho está no catálogo carregado agora — sincronize e tente de novo.', 'erro'); return; }
+        if (state.cart.length && !await askConfirm(`Trocar os ${state.cart.length} produto(s) do orçamento atual pelos do rascunho?`, 'Trocar')) return;
+        fecharPedidosSalvos();
+        setPedidoEditando(null); // rascunho vira pedido novo
+        state.cart = itens.map(it => ({ cod: it.cod, qty: it.qty }));
+        if (r.cliente) setLevCliente(r.cliente);
+        aplicarContextoDoPedido(r.contexto);
+        apagarRascunhoOrcamento(id);
+        renderResults();
+        renderCartBar();
+        await activateMainTab('precos');
+        openDrawer();
+        const fora = r.itens.length - itens.length;
+        showToast(`Rascunho aberto no orçamento${fora ? ` · ${fora} produto(s) fora do catálogo atual ficaram de fora` : ''}`);
+      }
+
+      // ---------------- Consultar pedido (12/2026) ----------------
+      // "Às vezes o vendedor só vai consultar se um pedido foi faturado" (pedido do
+      // usuário). Lista dos pedidos do ERP dos últimos 60 dias com a situação de cada
+      // um (GET /api/pedidos-oficiais/consulta) e os pedidos do app do vendedor -
+      // ligados ao do ERP pelo cliente + produtos (routes/lib/consultaPedidos.js).
+      // Sem escolher cliente antes. Tocar abre o detalhe: o que faturou (NF, dia,
+      // transportadora), o que falta, rastrear, abrir no cliente e mandar a situação
+      // pro comprador. Cópia no aparelho: abre sem internet com a última lista.
+      const CONSULTA_PED_LS_KEY = 'cortagConsultaPedidos_v1';
+      const CONSULTA_PED_PAGINA = 40;
+      let consultaPed = null; // { em, dados }
+      let consultaFiltro = 'todos';
+      let consultaAberta = null; // chave da linha aberta
+      let consultaMostrar = CONSULTA_PED_PAGINA;
+      let consultaCarga = 0;
+      let consultaEstado = ''; // '' | 'carregando' | 'offline'
+      function lerConsultaGuardada() {
+        try {
+          const v = JSON.parse(localStorage.getItem(CONSULTA_PED_LS_KEY) || 'null');
+          if (v && v.dados && Array.isArray(v.dados.pedidos)) return v;
+        } catch (e) { }
+        return null;
+      }
+      async function atualizarConsultaPedidos() {
+        const minha = ++consultaCarga;
+        try {
+          const dados = await apiFetch('/api/pedidos-oficiais/consulta');
+          if (minha !== consultaCarga) return false;
+          if (!dados || !Array.isArray(dados.pedidos)) throw new Error('resposta inválida');
+          consultaPed = { em: Date.now(), dados };
+          try { localStorage.setItem(CONSULTA_PED_LS_KEY, JSON.stringify(consultaPed)); } catch (e) { }
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+      const SITUACAO_CONSULTA_FILTRO = { faturado: ['faturado'], carteira: ['carteira', 'parcial'], problema: ['bloqueado', 'avista'], app: ['app', 'fila'] };
+      function motivoCurto(m) { return String(m || '').replace(/^\s*\d+\s*-\s*/, '').trim(); }
+      function seloConsulta(situacao, p, erpAte) {
+        const s = (tipo, texto) => `<span class="cpSelo" data-tipo="${tipo}">${escapeHtml(texto)}</span>`;
+        if (situacao === 'faturado') return s('ok', `✓ Faturado ${formatDateBr(p.faturado_em)}${p.notas.length ? ' · NF ' + p.notas.join(', ') : ''}`);
+        if (situacao === 'parcial') return s('warn', `Faturado em parte${p.valor_carteira > 0 ? ' · falta ' + brl(p.valor_carteira) + ' em carteira' : ''}`);
+        if (situacao === 'carteira') return s('info', 'Em carteira · nenhuma nota ainda');
+        if (situacao === 'avista') return s('warn', 'À vista · aguardando pagamento');
+        if (situacao === 'bloqueado') return s('err', `⛔ Bloqueado${p.bloqueado && p.bloqueado.motivo ? ' · ' + motivoCurto(p.bloqueado.motivo) : ''}`);
+        if (situacao === 'app') return s('cinza', p && p.sem_codigo ? 'Enviado pelo app · cliente sem código do ERP no app'
+          : `Enviado pelo app · ainda não apareceu no ERP${erpAte ? ` (relatório até ${formatDateBr(erpAte)})` : ''}`);
+        if (situacao === 'fila') return s('cinza', 'Ainda não enviado · vai quando a internet voltar');
+        return '';
+      }
+      function linhasDaConsulta() {
+        const d = consultaPed && consultaPed.dados;
+        const linhas = [];
+        if (d) {
+          for (const p of d.pedidos) {
+            const quando = [p.faturado_em, p.implantacao, p.bloqueado && p.bloqueado.desde].filter(Boolean).sort().pop() || '';
+            linhas.push({ chave: 'erp:' + p.nr_pedido, tipo: 'erp', p, situacao: p.situacao, quando, cliente_id: p.cliente_id, cliente_nome: p.cliente_nome,
+              busca: `${p.cliente_nome} ${fantasiaDoClienteId(p.cliente_id)} ${p.nr_pedido} ${p.notas.join(' ')}` });
+          }
+          for (const a of d.app_sem_erp || []) {
+            linhas.push({ chave: 'app:' + a.id, tipo: 'app', p: a, situacao: 'app', quando: a.dia || String(a.data_pedido || '').slice(0, 10),
+              cliente_id: a.cliente_id, cliente_nome: a.cliente_nome, busca: `${a.cliente_nome} ${fantasiaDoClienteId(a.cliente_id)}` });
+          }
+        }
+        // feitos sem internet que ainda estão na fila
+        for (const f of todosPedidosSalvos().filter(p => p.pendente)) {
+          linhas.push({ chave: 'fila:' + f.idEnvio, tipo: 'fila', p: f, situacao: 'fila', quando: String(f.data_pedido || '').slice(0, 10),
+            cliente_id: f.cliente_id, cliente_nome: f.cliente_nome, busca: `${f.cliente_nome} ${fantasiaDoClienteId(f.cliente_id)}` });
+        }
+        return linhas.sort((a, b) => String(b.quando).localeCompare(String(a.quando)));
+      }
+      function fantasiaDoClienteId(id) {
+        if (id == null) return '';
+        const c = loadClientesLocais().find(x => String(x.id) === String(id));
+        return (c && fantasiaDoCliente(c)) || '';
+      }
+      function totalDaLinhaConsulta(l) {
+        if (l.tipo === 'fila') return totalDoPedidoSalvo(l.p);
+        return Number(l.p.total) || 0;
+      }
+      function metaDaLinhaConsulta(l) {
+        const p = l.p;
+        if (l.tipo === 'erp') {
+          return [`Nº ${p.nr_pedido}`, p.implantacao ? `implantado ${formatDateBr(p.implantacao)}` : (p.so_email ? 'pelo e-mail da Cortag' : ''),
+            p.app ? `do app ${dataHoraCurta(p.app.data_pedido)}` : ''].filter(Boolean).join(' · ');
+        }
+        const n = l.tipo === 'fila' ? p.itens.length : p.produtos;
+        return [`App · ${dataHoraCurta(p.data_pedido)}`, n ? plural(n, 'produto', 'produtos') : ''].filter(Boolean).join(' · ');
+      }
+      function detalheDaLinhaConsulta(l) {
+        const p = l.p;
+        const itens = [];
+        const botoes = [];
+        if (l.tipo === 'erp') {
+          if (p.implantacao) itens.push(`Implantado no ERP em ${formatDateBr(p.implantacao)}${p.app ? `<small>Pedido do app de ${escapeHtml(dataHoraCurta(p.app.data_pedido))}</small>` : ''}`);
+          if (p.bloqueado) itens.push(`<b>Bloqueado</b>${p.bloqueado.desde ? ` desde ${formatDateBr(p.bloqueado.desde)}` : ''}${p.bloqueado.motivo ? `<small>${escapeHtml(p.bloqueado.motivo)}</small>` : ''}`);
+          if (p.aguardando_pagamento) itens.push('<b>À vista · aguardando pagamento</b><small>Só sai depois que o pagamento for confirmado.</small>');
+          if (p.valor_faturado > 0 || p.notas.length) {
+            itens.push(`<b>Faturado${p.faturado_em ? ' em ' + formatDateBr(p.faturado_em) : ''}</b> · ${brl(p.valor_faturado)}`
+              + `<small>${[p.notas.length ? 'NF ' + escapeHtml(p.notas.join(', ')) : '', p.transportadora ? 'Transp. ' + escapeHtml(p.transportadora) : ''].filter(Boolean).join(' · ')}</small>`);
+          }
+          if (p.valor_carteira > 0 && !p.so_email) itens.push(`<b>Em carteira</b> · ${brl(p.valor_carteira)}<small>${plural(p.produtos_carteira, 'produto ainda sem nota', 'produtos ainda sem nota')}</small>`);
+          else if (p.situacao === 'parcial') itens.push('<b>Faturado em parte</b><small>O que faltou não veio no relatório importado.</small>');
+          botoes.push(`<button type="button" class="btnPrimary" data-consulta-acao="situacao">${whatsDaLinhaConsulta(l) ? 'Mandar a situação no WhatsApp' : 'Compartilhar a situação'}</button>`);
+          if (p.notas.length) botoes.push('<button type="button" class="fileBtn" data-consulta-acao="rastrear">Rastrear entrega</button>');
+        } else {
+          itens.push(l.tipo === 'fila'
+            ? 'Ainda no aparelho<small>Foi fechado sem internet e vai pro servidor sozinho quando a rede voltar.</small>'
+            : `Gravado pelo app em ${escapeHtml(dataHoraCurta(p.data_pedido))}<small>${p.sem_codigo ? 'O cliente não tem o código do ERP no app, então não dá pra achar o pedido no relatório.'
+              : 'O relatório do ERP chega de madrugada: o pedido aparece aqui depois de implantado.'}</small>`);
+          botoes.push('<button type="button" class="fileBtn" data-consulta-acao="orcamento">Abrir no orçamento</button>');
+        }
+        if (l.cliente_id != null) botoes.push('<button type="button" class="fileBtn" data-consulta-acao="cliente">Abrir no cliente</button>');
+        return `<div class="cpDetalhe"><ul>${itens.map(t => `<li>${t}</li>`).join('')}</ul><div class="cpAcoes">${botoes.join('')}</div></div>`;
+      }
+      function renderConsultaPedidos() {
+        const lista = document.getElementById('consultaLista');
+        const info = document.getElementById('consultaInfo');
+        const d = consultaPed && consultaPed.dados;
+        const termo = normalizarBusca(document.getElementById('consultaBuscaInput').value || '').trim();
+        const palavras = termo ? termo.split(/\s+/) : [];
+        const filtro = SITUACAO_CONSULTA_FILTRO[consultaFiltro];
+        const todas = linhasDaConsulta();
+        const linhas = todas.filter(l => (!filtro || filtro.includes(l.situacao))
+          && (!palavras.length || palavras.every(w => normalizarBusca(l.busca).includes(w))));
+        const partes = [];
+        if (d) partes.push(`Seus pedidos e os do ERP dos últimos ${d.dias} dias${d.erpAte ? ` · ERP até ${formatDateBr(d.erpAte)}` : ''}`);
+        if (consultaEstado === 'carregando') partes.push(d ? 'atualizando…' : 'carregando…');
+        if (consultaEstado === 'offline') partes.push(d ? `sem conexão · lista de ${dataHoraCurta(new Date(consultaPed.em).toISOString())}` : 'sem conexão e sem cópia da lista neste aparelho');
+        info.textContent = partes.join(' · ');
+        if (!d && !linhas.length) { lista.innerHTML = consultaEstado === 'carregando' ? '<div class="lev-empty">Carregando…</div>' : ''; return; }
+        if (!linhas.length) {
+          lista.innerHTML = `<div class="lev-empty">${palavras.length ? `Nenhum pedido com "${escapeHtml(document.getElementById('consultaBuscaInput').value.trim())}"` : 'Nenhum pedido nessa situação'} nos últimos ${d ? d.dias : 60} dias.</div>`;
+          return;
+        }
+        const erpAte = d && d.erpAte;
+        lista.innerHTML = linhas.slice(0, consultaMostrar).map(l => {
+          const aberta = consultaAberta === l.chave;
+          return `<div class="cpLinha${aberta ? ' aberta' : ''}" data-consulta-linha="${escapeHtml(l.chave)}">
+            <button type="button" class="cpResumo" data-consulta="${escapeHtml(l.chave)}" aria-expanded="${aberta}">
+              <span class="cpTopo"><b>${escapeHtml(l.cliente_nome || 'Cliente')}</b><span>${brl(totalDaLinhaConsulta(l))}</span></span>
+              <span class="cpMeta">${escapeHtml(metaDaLinhaConsulta(l))}</span>
+              ${seloConsulta(l.situacao, l.p, erpAte)}
+            </button>
+            ${aberta ? detalheDaLinhaConsulta(l) : ''}
+          </div>`;
+        }).join('') + (linhas.length > consultaMostrar
+          ? `<button type="button" class="fileBtn consultaMais" data-consulta-mais>Ver mais (${linhas.length - consultaMostrar})</button>` : '');
+      }
+      async function abrirConsultaPedidos() {
+        consultaAberta = null;
+        consultaMostrar = CONSULTA_PED_PAGINA;
+        if (!consultaPed) consultaPed = lerConsultaGuardada();
+        document.getElementById('consultaPedidosModal').classList.remove('hidden');
+        consultaEstado = 'carregando';
+        renderConsultaPedidos();
+        setTimeout(() => document.getElementById('consultaBuscaInput').focus(), 50);
+        const ok = await atualizarConsultaPedidos();
+        consultaEstado = ok ? '' : 'offline';
+        if (!document.getElementById('consultaPedidosModal').classList.contains('hidden')) renderConsultaPedidos();
+      }
+      function fecharConsultaPedidos() {
+        document.getElementById('consultaPedidosModal').classList.add('hidden');
+      }
+      function clienteDaLinhaConsulta(l) {
+        if (l.cliente_id == null) return null;
+        return loadClientesLocais().find(c => String(c.id) === String(l.cliente_id)) || { id: l.cliente_id, nome: l.cliente_nome };
+      }
+      function whatsDaLinhaConsulta(l) {
+        const c = clienteDaLinhaConsulta(l);
+        return c ? whatsCompradorDoCliente(c) : null;
+      }
+      function textoSituacaoDoPedido(l) {
+        const p = l.p;
+        const linhas = [`*Pedido ${p.nr_pedido}*${p.cliente_nome ? ' — ' + p.cliente_nome : ''}`];
+        if (p.implantacao) linhas.push(`Implantado em ${formatDateBr(p.implantacao)}`);
+        if (p.bloqueado) linhas.push('Situação: aguardando liberação do financeiro');
+        else if (p.aguardando_pagamento) linhas.push('Situação: aguardando o pagamento à vista');
+        if (p.valor_faturado > 0 || p.notas.length) {
+          linhas.push(`Faturado${p.faturado_em ? ' em ' + formatDateBr(p.faturado_em) : ''}: ${brl(p.valor_faturado)}`
+            + (p.notas.length ? ` · NF ${p.notas.join(', ')}` : '') + (p.transportadora ? ` · Transp. ${p.transportadora}` : ''));
+        }
+        if (p.valor_carteira > 0 && !p.so_email) linhas.push(`Ainda por faturar: ${brl(p.valor_carteira)} (${plural(p.produtos_carteira, 'produto', 'produtos')})`);
+        else if (!p.notas.length && !p.bloqueado && !p.aguardando_pagamento) linhas.push('Ainda não faturado');
+        const vendedor = state.seller || (state.currentUser && state.currentUser.nome);
+        if (vendedor) linhas.push('', vendedor);
+        return linhas.join('\n');
+      }
+      async function mandarSituacaoDoPedido(l) {
+        const texto = textoSituacaoDoPedido(l);
+        const w = whatsDaLinhaConsulta(l);
+        if (w) { window.open(urlWhatsComTexto(w.numero, texto), '_blank', 'noopener'); return; }
+        if (navigator.share) {
+          try { await navigator.share({ text: texto }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+        }
+        try { await navigator.clipboard.writeText(texto); showToast('Situação copiada — cole no WhatsApp do cliente'); }
+        catch (e) { showToast('Não deu pra compartilhar nem copiar agora.', 'erro'); }
+      }
+      // Abre a ficha do cliente na aba Clientes, em Pedidos oficiais, com o pedido em destaque
+      let destacarPedidoNr = null;
+      async function abrirPedidoNoCliente(l) {
+        const cliente = clienteDaLinhaConsulta(l);
+        if (!cliente) return;
+        fecharConsultaPedidos();
+        await activateMainTab('clientes');
+        if (document.body.dataset.aba !== 'clientes') return; // levantamento não salvo: o vendedor ficou onde estava
+        destacarPedidoNr = l.tipo === 'erp' ? String(l.p.nr_pedido) : null;
+        openClienteDetail(cliente);
+      }
+      function initConsultaPedidos() {
+        const modal = document.getElementById('consultaPedidosModal');
+        modal.addEventListener('click', (e) => { if (e.target === modal) fecharConsultaPedidos(); });
+        document.getElementById('consultaFecharBtn').addEventListener('click', fecharConsultaPedidos);
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !modal.classList.contains('hidden') && document.getElementById('rastreioModal').classList.contains('hidden')) fecharConsultaPedidos();
+        });
+        let espera;
+        document.getElementById('consultaBuscaInput').addEventListener('input', () => {
+          clearTimeout(espera);
+          espera = setTimeout(() => { consultaMostrar = CONSULTA_PED_PAGINA; renderConsultaPedidos(); }, 150);
+        });
+        document.getElementById('consultaFiltros').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-f]');
+          if (!b) return;
+          consultaFiltro = b.dataset.f;
+          consultaMostrar = CONSULTA_PED_PAGINA;
+          document.querySelectorAll('#consultaFiltros [data-f]').forEach(x => {
+            x.classList.toggle('active', x === b);
+            x.setAttribute('aria-pressed', String(x === b));
+          });
+          renderConsultaPedidos();
+        });
+        document.getElementById('consultaLista').addEventListener('click', async (e) => {
+          if (e.target.closest('[data-consulta-mais]')) { consultaMostrar += CONSULTA_PED_PAGINA; renderConsultaPedidos(); return; }
+          const resumo = e.target.closest('[data-consulta]');
+          if (resumo) {
+            consultaAberta = consultaAberta === resumo.dataset.consulta ? null : resumo.dataset.consulta;
+            renderConsultaPedidos();
+            const igual = document.querySelector(`#consultaLista [data-consulta="${CSS.escape(resumo.dataset.consulta)}"]`);
+            if (igual) igual.focus();
+            return;
+          }
+          const acao = e.target.closest('[data-consulta-acao]');
+          if (!acao) return;
+          const chave = acao.closest('[data-consulta-linha]').dataset.consultaLinha;
+          const l = linhasDaConsulta().find(x => x.chave === chave);
+          if (!l) return;
+          const tipo = acao.dataset.consultaAcao;
+          if (tipo === 'situacao') mandarSituacaoDoPedido(l);
+          else if (tipo === 'rastrear') abrirRastreio(clienteDaLinhaConsulta(l) || {}, l.p.notas[0], l.p.transportadora || '');
+          else if (tipo === 'cliente') abrirPedidoNoCliente(l);
+          else if (tipo === 'orcamento') {
+            const id = l.tipo === 'fila' ? l.p.id : String(l.p.id);
+            const pedido = todosPedidosSalvos().find(p => String(p.id) === String(id));
+            if (!pedido) { showToast('Esse pedido não está na lista deste aparelho — abra pela 🧾 Pedidos com internet.', 'erro'); return; }
+            fecharConsultaPedidos();
+            await activateMainTab('precos');
+            abrirPedidoSalvoNoOrcamento(pedido);
+          }
+        });
+        document.getElementById('consultarPedidoLink').addEventListener('click', (e) => {
+          e.preventDefault();
+          abrirConsultaPedidos();
+        });
+      }
+      // Selo de faturamento na lista 🧾 Pedidos (o pedido do app ligado ao do ERP)
+      function seloDoPedidoSalvo(p) {
+        const d = consultaPed && consultaPed.dados;
+        if (!d || p.pendente) return '';
+        const lig = (d.app_ligados || []).find(x => String(x.id) === String(p.id));
+        const erp = lig && d.pedidos.find(x => x.nr_pedido === lig.nr_pedido);
+        if (erp) return seloConsulta(erp.situacao, erp, d.erpAte).replace('">', `">Nº ${escapeHtml(erp.nr_pedido)} · `);
+        const app = (d.app_sem_erp || []).find(a => String(a.id) === String(p.id));
+        return app ? seloConsulta('app', app, d.erpAte) : '';
       }
 
       // ---------------- Abas Produtos e Clientes ----------------
@@ -27375,7 +28312,7 @@
           ? `<button type="button" class="restoreBtn compacto hcAcaoTopo"
         data-rastrear-nf="${escapeHtml(String(itemFaturado.nota_fiscal))}" data-rastrear-transp="${escapeHtml(itemFaturado.transportadora || '')}">Rastrear entrega</button>`
           : '';
-        return `<div class="histCard">
+        return `<div class="histCard" data-nr-pedido="${escapeHtml(String(nrPedido))}">
     <div class="hcTopo">
       <div class="hcName">Nr.Pedido ${escapeHtml(String(nrPedido))}${seloPedido}</div>
       ${botaoRastreio}
@@ -31827,6 +32764,15 @@
               ligarOcorrenciasDoCard(content, cliente);
               content.querySelectorAll('[data-rastrear-nf]').forEach(btn => btn.addEventListener('click', () =>
                 abrirRastreio(cliente, btn.dataset.rastrearNf, btn.dataset.rastrearTransp)));
+              // veio do "Consultar pedido" › Abrir no cliente: rola até o pedido e destaca
+              if (destacarPedidoNr) {
+                const card = content.querySelector(`[data-nr-pedido="${CSS.escape(destacarPedidoNr)}"]`);
+                destacarPedidoNr = null;
+                if (card) {
+                  card.classList.add('histCardDestaque');
+                  card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                }
+              }
             }
           }
         } catch (e) {
@@ -39292,6 +40238,9 @@
         try { localStorage.removeItem(VISITAS_LS_KEY); localStorage.removeItem(VISITAS_LOCAIS_LS_KEY); } catch (e) { }
         try { [SEGUNDA_TELA_LS_KEY, LEITOR_TABLET_LS_KEY, LEITOR_CELULAR_LS_KEY, LEITOR_FILA_LS_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) { }
         visitasDados = null;
+        // rascunhos do orçamento e a lista do "Consultar pedido" são do usuário logado
+        try { localStorage.removeItem(RASCUNHOS_ORC_LS_KEY); localStorage.removeItem(CONSULTA_PED_LS_KEY); } catch (e) { }
+        consultaPed = null;
         setPedidoEditando(null);
       }
 
@@ -39564,6 +40513,12 @@
           initPrecosCliente();
           initClienteProximo();
           initPedidosSalvos();
+          // aberto por link (Dashboard, Compartilhar do WhatsApp, QR do tablet, aviso no
+          // celular): vai direto pro que o link pede, sem a pergunta de continuar
+          const paramsDaAbertura = new URLSearchParams(location.search);
+          const veioPorLink = ['cliente', 'compartilhado', 'parear'].some(k => paramsDaAbertura.has(k)) || location.hash === '#novidades';
+          const ultimoUsoAntes = initRetomar();
+          initConsultaPedidos();
           initLevShare();
           initCsvNamePrompt();
           initWhatsComprador();
@@ -39655,6 +40610,10 @@
           initApagarTudoFaturamento();
           abrirPeloLinkDoDashboard(catalogoPromise); // sem await: ?cliente= vindo do Dashboard
           abrirCompartilhado(catalogoPromise); // ?compartilhado= vindo do Compartilhar do WhatsApp
+          // "Você tinha trabalho aberto": só depois do catálogo (o orçamento é refeito por ele)
+          if (!veioPorLink && ultimoUsoAntes && Date.now() - ultimoUsoAntes > RETOMAR_APOS_MS) {
+            Promise.resolve(catalogoPromise).catch(() => { }).then(() => tentarRetomar(ultimoUsoAntes));
+          }
 
           renderResults();
           renderCartBar();

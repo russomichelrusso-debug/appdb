@@ -12,7 +12,8 @@ const { marcarDescontinuados } = require('./lib/descontinuado');
 const { saldoMinimoDaUf } = require('./lib/saldoMinimo');
 // "Hoje" é o dia de Brasília: o banco roda em UTC e CURRENT_DATE/now()::date
 // viram o dia seguinte depois das 21h.
-const { SQL_HOJE_BR } = require('./lib/comprasApp');
+const { SQL_HOJE_BR, FUSO, sqlDiaDoPedido } = require('./lib/comprasApp');
+const { montarConsulta } = require('./lib/consultaPedidos');
 
 // Status geral da importação oficial - pro painel admin mostrar de cara
 // quando foi o último relatório importado, sem precisar abrir cliente por
@@ -175,6 +176,71 @@ router.get('/:clienteId/resumo', async (req, res) => {
   } catch (e) {
     console.error(e);
     res.status(500).json({ erro: 'Erro ao buscar resumo do cliente.' });
+  }
+});
+
+// "Consultar pedido" (12/2026): os pedidos do ERP dos últimos DIAS_CONSULTA
+// dias com a situação de cada um (faturado, em parte, em carteira, à vista,
+// bloqueado) e os pedidos do app do vendedor, ligados ao do ERP quando dá
+// (lib/consultaPedidos.js). Vem antes de "/:clienteId".
+const DIAS_CONSULTA = 60;
+router.get('/consulta', async (req, res) => {
+  try {
+    const [erp, pendentes, titulos, bloqueados, app, ate] = await Promise.all([
+      pool.query(
+        `/* consulta-pedidos:erp */
+         SELECT poi.nr_pedido, MIN(poi.cliente_codigo_oficial) AS codigo,
+                MIN(poi.data_implantacao)::text AS implantacao,
+                (MAX(poi.data_faturamento) FILTER (WHERE poi.status = 'faturado'))::text AS faturado_em,
+                COALESCE(SUM(poi.valor), 0)::float AS total,
+                COALESCE(SUM(poi.valor) FILTER (WHERE poi.status = 'faturado'), 0)::float AS valor_faturado,
+                COALESCE(SUM(poi.valor) FILTER (WHERE poi.status <> 'faturado'), 0)::float AS valor_carteira,
+                COUNT(DISTINCT poi.codigo_sku)::int AS produtos,
+                (COUNT(DISTINCT poi.codigo_sku) FILTER (WHERE poi.status <> 'faturado'))::int AS produtos_carteira,
+                COALESCE(array_agg(DISTINCT poi.nota_fiscal) FILTER (WHERE poi.status = 'faturado' AND poi.nota_fiscal IS NOT NULL), '{}') AS notas,
+                MAX(poi.transportadora) FILTER (WHERE poi.status = 'faturado') AS transportadora,
+                COALESCE(bool_or(poi.situacao_pedido = 'Atendido Parcial'), false) AS parcial,
+                array_agg(DISTINCT poi.codigo_sku) AS skus
+         FROM pedidos_oficiais_itens poi
+         GROUP BY poi.nr_pedido
+         HAVING GREATEST(MIN(poi.data_implantacao), MAX(poi.data_faturamento)) >= ${SQL_HOJE_BR} - $1::int`,
+        [DIAS_CONSULTA]),
+      pool.query(`/* consulta-pedidos:pendentes */ SELECT nr_pedido, cliente_codigo_oficial, cliente_nome, valor, data_implantacao::text AS data_implantacao FROM pedidos_pendentes_pagamento`),
+      pool.query(`/* consulta-pedidos:titulos */ SELECT DISTINCT titulo FROM titulos_avista_pendentes`),
+      pool.query(
+        `/* consulta-pedidos:bloqueados */
+         SELECT pb.nr_pedido, pb.cliente_codigo_oficial, pb.cliente_nome, pb.motivo, (pb.recebido_em AT TIME ZONE '${FUSO}')::date::text AS recebido_em
+         FROM pedidos_bloqueados pb WHERE ${sqlBloqueioAtivo('pb')}`),
+      pool.query(
+        `/* consulta-pedidos:app */
+         SELECT ped.id, ped.data_pedido, ${sqlDiaDoPedido('ped')}::text AS dia, c.id AS cliente_id, c.nome AS cliente_nome, c.codigo_oficial,
+                COALESCE(SUM(pi.quantidade * pi.preco_unitario), 0)::float AS total,
+                array_agg(DISTINCT pr.codigo_sku) AS skus
+         FROM pedidos ped
+         JOIN clientes c ON c.id = ped.cliente_id
+         JOIN pedido_itens pi ON pi.pedido_id = ped.id
+         JOIN produtos pr ON pr.id = pi.produto_id
+         WHERE ped.origem = 'app' AND ped.usuario_id = $1 AND ${sqlDiaDoPedido('ped')} >= ${SQL_HOJE_BR} - $2::int
+         GROUP BY ped.id, c.id`,
+        [req.usuario.id, DIAS_CONSULTA]),
+      lerComCache('dash:entrada-ate', 'pedidos_oficiais_itens',
+        `/* dashboard:entrada-ate */ SELECT MAX(data_implantacao)::text AS dia FROM pedidos_oficiais_itens WHERE length(nr_pedido) <= 6`),
+    ]);
+    const codigos = [...new Set([...erp.rows.map(p => p.codigo), ...pendentes.rows.map(p => p.cliente_codigo_oficial),
+      ...bloqueados.rows.map(b => b.cliente_codigo_oficial)].filter(Boolean).map(String))];
+    const clientes = codigos.length ? await pool.query(
+      `/* consulta-pedidos:clientes */ SELECT DISTINCT ON (codigo_oficial) id, nome, codigo_oficial FROM clientes
+       WHERE codigo_oficial = ANY($1::text[]) ORDER BY codigo_oficial, id`, [codigos]) : { rows: [] };
+    const clientesPorCodigo = new Map(clientes.rows.map(c => [String(c.codigo_oficial), c]));
+    const hoje = new Date().toLocaleDateString('en-CA', { timeZone: FUSO });
+    const d = new Date(`${hoje}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - DIAS_CONSULTA);
+    const r = montarConsulta({ erp: erp.rows, pendentes: pendentes.rows, titulos: titulos.rows, bloqueados: bloqueados.rows,
+      app: app.rows, clientesPorCodigo, desde: d.toISOString().slice(0, 10) });
+    res.json({ dias: DIAS_CONSULTA, hoje, erpAte: (ate[0] && ate[0].dia) || null, ...r });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ erro: 'Erro ao consultar os pedidos.' });
   }
 });
 

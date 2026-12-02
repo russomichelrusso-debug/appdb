@@ -42,6 +42,8 @@ const ROTAS_CLIENTE = [
   /^\/api\/clientes\/[^/]+\/classificatorio\/(status|grupo)$/,
   /^\/api\/clientes\/[^/]+\/consumo-estimado\/[^/]+$/,
   /^\/api\/pedidos-oficiais\/\d+(\/resumo)?$/,
+  // Consultar pedido: só os pedidos do ERP dos últimos 60 dias, agregados; aberto à mão
+  /^\/api\/pedidos-oficiais\/consulta$/,
 ];
 
 function criarLimite(limite, mensagem) {
