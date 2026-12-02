@@ -18,9 +18,10 @@ router.get('/', async (req, res) => {
 
 // Substitui a previsão inteira pela planilha nova, em uma operação em lote
 // (evita o mesmo problema de timeout que já vimos antes com laço item a
-// item). Qualquer usuário logado pode importar (não só admin) - decisão
-// explícita, mesmo essa operação substituindo a previsão antiga inteira.
+// item). Só admin (auditoria de segurança 12/2026: substitui a previsão de
+// todos os aparelhos); a importação por e-mail chama importarPrevisaoEstoque direto.
 router.post('/importar', async (req, res) => {
+  if (!req.usuario?.is_admin) return res.status(403).json({ erro: 'Só administrador pode importar a previsão de estoque.' });
   const r = await importarPrevisaoEstoque(req.body && req.body.itens, req.usuario);
   res.status(r.status).json(r.json);
 });

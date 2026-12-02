@@ -177,10 +177,13 @@ function converterPlanilha(buffer) {
 }
 
 // Importa a planilha inteira (base64) e substitui o catálogo completo no
-// banco. Liberado pra qualquer usuário logado (não só admin).
+// banco. Só admin (auditoria de segurança 12/2026: troca o preço de todos os
+// aparelhos - um token roubado ou um arquivo errado de vendedor publicava preço
+// errado pra equipe inteira). A importação por e-mail chama importarCatalogoPrecos direto.
 const TAMANHO_MAX_PLANILHA_BYTES = 10 * 1024 * 1024; // 10MB
 
 router.post('/importar', async (req, res) => {
+  if (!req.usuario?.is_admin) return res.status(403).json({ erro: 'Só administrador pode importar a Lista de Preços.' });
   const { arquivoBase64 } = req.body;
   if (!arquivoBase64) return res.status(400).json({ erro: 'Envie { arquivoBase64: "..." } com o arquivo .xlsx em base64.' });
   if (arquivoBase64.length > TAMANHO_MAX_PLANILHA_BYTES * 4 / 3) {

@@ -794,15 +794,15 @@ async function query(sql, params = []) {
     return { rows: produtos.filter(p => params[0].includes(p.codigo_sku)).map(p => ({ codigo_sku: p.codigo_sku, nome: p.nome })) };
   }
   if (s.includes('/* FOTOS:GRAVAR */')) {
-    const [sku, imagem, tamanho] = params;
+    const [sku, imagem, tamanho, por] = params;
     produtoFotosRelogio += 1000;
-    produtoFotos[sku] = { imagem, tamanho, versao: produtoFotosRelogio };
+    produtoFotos[sku] = { imagem, tamanho, versao: produtoFotosRelogio, atualizado_por: por ?? null };
     return { rows: [{ versao: String(produtoFotosRelogio) }] };
   }
   if (s.includes('/* FOTOS:VARIACOES_GRAVAR */')) {
-    const [skus, imagem, tamanho] = params;
+    const [skus, imagem, tamanho, por] = params;
     const novas = skus.filter(c => !produtoFotos[c]);
-    novas.forEach(c => { produtoFotos[c] = { imagem, tamanho, versao: produtoFotosRelogio }; });
+    novas.forEach(c => { produtoFotos[c] = { imagem, tamanho, versao: produtoFotosRelogio, atualizado_por: por ?? null }; });
     return { rows: novas.map(codigo_sku => ({ codigo_sku })) };
   }
   if (s.includes('/* FOTOS:MINIATURAS */')) {
@@ -889,7 +889,13 @@ async function query(sql, params = []) {
       indicado: indicados[i], acompanha: acompanhas[i], foto: fotos[i], skus: JSON.parse(skus[i]), lido_em: lidos[i] }));
     return { rows: [] };
   }
-  if (s.includes('/* FOTOS:APAGAR */')) { delete produtoFotos[params[0]]; return { rows: [] }; }
+  if (s.includes('/* FOTOS:APAGAR */')) {
+    const f = produtoFotos[params[0]];
+    if (!f || !(params[1] || (f.atualizado_por != null && Number(f.atualizado_por) === Number(params[2])))) return { rows: [] };
+    delete produtoFotos[params[0]];
+    return { rows: [{ codigo_sku: params[0] }] };
+  }
+  if (s.includes('/* FOTOS:EXISTE */')) return { rows: produtoFotos[params[0]] ? [{ '?column?': 1 }] : [] };
   if (s.includes('/* INADIMPLENCIA:TRAVA */')) return { rows: [] };
   if (s.includes('/* INADIMPLENCIA:CLIENTES */')) {
     return { rows: clientes.filter(c => c.codigo_oficial && params[0].includes(String(c.codigo_oficial))).map(c => ({ id: c.id, codigo_oficial: c.codigo_oficial })) };

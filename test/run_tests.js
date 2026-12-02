@@ -84,6 +84,8 @@ async function main() {
 
   // 1) health check sem chave de API - deve funcionar (rota pública)
   let res = await req('GET', '/health');
+  assert(!res.headers['x-powered-by'] && /max-age=\d+/.test(res.headers['strict-transport-security'] || '') && res.headers['referrer-policy'] === 'no-referrer',
+    `cabeçalhos de segurança da API (sem X-Powered-By, com HSTS e Referrer-Policy): ${JSON.stringify(res.headers)}`);
   assert(res.status === 200 && res.body.status === 'ok', 'health check responde OK');
 
   // 1a) "\" no nome do cliente (o "/" escapado de exportação, "MATS. P\/ CONSTR.") não
@@ -905,6 +907,17 @@ async function main() {
   authToken = tokenNaoAdmin;
   res = await req('PATCH', '/api/clientes/9001/matriz-grupo', { matriz_grupo: 'GRUPO TESTE' });
   assert(res.status === 403, 'só admin pode incluir/alterar o grupo (matriz) de um cliente');
+  // auditoria de segurança 12/2026: o que troca dado de todos os aparelhos é só de admin
+  const soAdmin = [
+    ['/api/catalogo-precos/importar', { arquivoBase64: 'eA==' }],
+    ['/api/previsao-estoque/importar', { itens: [{ codigo_sku: '60863', previsao: '2026-12-20' }] }],
+    ['/api/pedidos-oficiais/importar', { itens: [] }],
+    ['/api/clientes/import', { clientes: [{ nome: 'X', cnpj: '11222333000181' }] }],
+    ['/api/produtos/sync', { produtos: [{ codigo_sku: '60863', nome: 'X' }] }],
+  ];
+  const statusSoAdmin = [];
+  for (const [rota, corpo] of soAdmin) statusSoAdmin.push((await req('POST', rota, corpo)).status);
+  assert(statusSoAdmin.every(st => st === 403), `importações que trocam dado de todos são só de admin: ${JSON.stringify(statusSoAdmin)}`);
   authToken = tokenOriginal;
 
   res = await req('PATCH', '/api/clientes/9001/matriz-grupo', { matriz_grupo: 'GRUPO TESTE' });
@@ -4250,6 +4263,21 @@ async function main() {
       assert(rf.status === 401, 'fotos: imagem só sai com login');
       rf = await req('DELETE', '/api/produto-fotos/FT1');
       assert(rf.status === 200 && !mockDb.__getProdutoFotos().FT1 && mockDb.__getProdutoFotos().FT2, 'fotos: tirar a foto de um não mexe nas variações');
+      {
+        // vendedor só tira a foto que ele mesmo pôs (auditoria de segurança 12/2026)
+        const vend = await mockDb.pool.query('INSERT INTO usuarios (nome, email, google_sub, is_admin) VALUES ($1, $2, $3, false) RETURNING id',
+          ['Vendedor Foto', 'vendedor.foto@example.com', 'sub-vendedor-foto']);
+        const tokVend = generateToken();
+        await mockDb.pool.query('INSERT INTO sessoes (token, usuario_id, expira_em) VALUES ($1, $2, $3)', [hashToken(tokVend), vend.rows[0].id, '90']);
+        const tokAdm = authToken;
+        authToken = tokVend;
+        const rOutro = await req('DELETE', '/api/produto-fotos/FT2');
+        mockDb.__getProdutoFotos().FT9 = { imagem: Buffer.from([1]), tamanho: 1, versao: 1, atualizado_por: vend.rows[0].id };
+        const rProprio = await req('DELETE', '/api/produto-fotos/FT9');
+        authToken = tokAdm;
+        assert(rOutro.status === 403 && mockDb.__getProdutoFotos().FT2 && rProprio.status === 200 && !mockDb.__getProdutoFotos().FT9,
+          `fotos: vendedor não tira foto de outro, tira a própria: ${rOutro.status} ${rProprio.status}`);
+      }
       rf = await req('GET', '/api/produto-fotos/FT1');
       assert(rf.status === 404, 'fotos: produto sem foto responde 404');
 
@@ -5613,6 +5641,18 @@ async function main() {
     const prazo = Number((sw.match(/PRAZO_REDE_PAGINA_MS\s*=\s*(\d+)/) || [])[1]);
     assert(prazo >= 2000 && prazo <= 8000 && /setTimeout\([\s\S]{0,200}daCopia\(\)/.test(sw) && /event\.waitUntil\(/.test(sw),
       `service worker abre a página guardada se a rede não responder em ${prazo} ms (e guarda a nova em segundo plano)`);
+
+    // CSP em toda página que guarda o login (auditoria de segurança 12/2026: Curva ABC,
+    // Ficha e Calculadora não tinham): sem plugin, sem <base> trocado, script só de lugar conhecido
+    {
+      const paginasSemCsp = ['index.html', 'curva-abc.html', 'ficha-cnpj.html', 'calculadora-materiais.html', 'tela-cliente.html'].filter((pg) => {
+        const html = require('fs').readFileSync(path.join(__dirname, '..', pg), 'utf8');
+        const csp = (html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+        const antesDoScript = html.indexOf('Content-Security-Policy') < html.indexOf('<script');
+        return !(csp && antesDoScript && /object-src 'none'/.test(csp) && /base-uri 'self'/.test(csp) && /script-src 'self'/.test(csp) && !/script-src[^;]*\*/.test(csp));
+      });
+      assert(paginasSemCsp.length === 0, `toda página tem CSP antes do 1º script: ${JSON.stringify(paginasSemCsp)}`);
+    }
 
     // Integridade (SRI) das bibliotecas de CDN: toda biblioteca usada tem hash no
     // sw.js, e o index.html (INTEGRIDADE_CDN, import map do pdf.js, tags fixas) e a

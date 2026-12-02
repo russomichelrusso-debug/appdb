@@ -860,10 +860,11 @@ async function importarRelatorioOficial(body, usuario) {
     if (client) client.release();
   }
 }
-// Qualquer usuário logado pode importar (não só admin) - decisão explícita
-// (já valia antes da unificação; mantida aqui inclusive pra classificação
-// de cliente, que antes exigia admin no fluxo separado que foi removido).
+// Só admin (auditoria de segurança 12/2026; antes qualquer usuário logado): o
+// relatório troca carteira, faturamento e classificatório de todos os clientes.
+// O relatório diário chega pelo e-mail (importacaoEmail.js chama importarRelatorioOficial direto).
 router.post('/importar', async (req, res) => {
+  if (!req.usuario?.is_admin) return res.status(403).json({ erro: 'Só administrador pode importar o relatório oficial.' });
   const r = await importarRelatorioOficial(req.body, req.usuario);
   res.status(r.status).json(r.json);
 });

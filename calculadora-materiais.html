@@ -4,6 +4,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- CSP (auditoria de segurança 12/2026): a página guarda o login (cortagAuthToken_v1) e desenha dado da API com
+       innerHTML - script só daqui, sem plugin, sem <base> trocado. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self';">
   <!-- Contra clickjacking (a página aberta dentro de um iframe de outro site, pra
        enganar o toque): frame-ancestors só vale em cabeçalho HTTP - no <meta> o
        navegador ignora - e o GitHub Pages não deixa mandar cabeçalho. Então ela

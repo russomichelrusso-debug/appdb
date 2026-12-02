@@ -43,6 +43,8 @@ const { iniciarEnvioAgendado } = require('./routes/lib/novidades');
 
 const app = express();
 app.set('trust proxy', 1);  
+// não anuncia "X-Powered-By: Express" (auditoria de segurança 12/2026)
+app.disable('x-powered-by');
 // Primeiro de tudo: mede a requisição inteira, inclusive CORS, login e leitura do corpo
 // (uma linha no log pra cada uma que passa de 1 s - middleware/requisicaoLenta.js).
 app.use(registrarRequisicoesLentas());
@@ -70,6 +72,10 @@ app.use((req, res, next) => {
   // a API só responde JSON e a foto JPEG: o navegador não tenta adivinhar
   // outro tipo (ex.: tratar uma resposta como HTML/script)
   res.header('X-Content-Type-Options', 'nosniff');
+  // HTTPS sempre (o Render só serve https) e nada do endereço da API vaza em Referer
+  // pra quem a resposta apontar (auditoria de segurança 12/2026)
+  res.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.header('Referrer-Policy', 'no-referrer');
   res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   // PUT: nome do arquivo do cliente (PUT /api/clientes/:id/nome-arquivo) - sem ele o
   // navegador barrava a chamada do app publicado (outro domínio) antes de chegar aqui
