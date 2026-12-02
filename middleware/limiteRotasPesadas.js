@@ -22,6 +22,8 @@ const LIMITE_CARTEIRA = Number(process.env.LIMITE_ROTAS_CARTEIRA_POR_MIN) || 40;
 const LIMITE_CLIENTE = Number(process.env.LIMITE_ROTAS_CLIENTE_POR_MIN) || 150;
 
 const ROTAS_CARTEIRA = [
+  // Consultar pedido: os pedidos do ERP dos últimos 60 dias de toda a carteira
+  /^\/api\/pedidos-oficiais\/consulta$/,
   /^\/api\/dashboard\/resumo$/,
   /^\/api\/produtos-abc-geral$/,
   /^\/api\/clientes\/classificatorio\/alertas$/,

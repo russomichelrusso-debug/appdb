@@ -2945,6 +2945,60 @@ async function main() {
     'importação grava o % da política (Exclusive 15), não o 12 do relatório'
   );
 
+  // "Consultar pedido" (12/2026): situação de cada pedido do ERP e ligação do pedido do app
+  {
+    const cp = require('../routes/lib/consultaPedidos');
+    const hojeIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    const dia = (n) => { const d = new Date(`${hojeIso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    // ligação pura: mais produtos em comum vence; fora da janela não liga; um ERP pra um app só
+    const lig = cp.ligarPedidosDoApp(
+      [{ nr_pedido: '1', codigo: 'A', implantacao: dia(-9), skus: ['60863'] },
+       { nr_pedido: '2', codigo: 'A', implantacao: dia(-8), skus: ['P60863', '61362'] },
+       { nr_pedido: '3', codigo: 'A', implantacao: dia(-60), skus: ['60863'] }],
+      [{ id: 10, codigo_oficial: 'A', dia: dia(-10), skus: ['60863', '61362'] },
+       { id: 11, codigo_oficial: 'A', dia: dia(-10), skus: ['60863'] }]);
+    assert(lig.get('10') === '2' && lig.get('11') === '1', `consulta: pedido do app liga ao do ERP com mais produtos em comum, um por pedido (${JSON.stringify([...lig])})`);
+    assert(cp.situacaoDoPedido({ valor_faturado: 10, produtos_carteira: 0 }) === 'faturado'
+      && cp.situacaoDoPedido({ valor_faturado: 10, produtos_carteira: 1 }) === 'parcial'
+      && cp.situacaoDoPedido({ valor_faturado: 0, notas: [] }) === 'carteira'
+      && cp.situacaoDoPedido({ valor_faturado: 10, aguardando_pagamento: true }) === 'avista'
+      && cp.situacaoDoPedido({ valor_faturado: 0, bloqueado: { motivo: 'x' } }) === 'bloqueado', 'consulta: situação do pedido');
+
+    mockDb.__seed({
+      clientes: [{ id: 9471, nome: 'LOJA CONSULTA', codigo_oficial: 'COD9471' }],
+      pedidosOficiaisItens: [
+        { nr_pedido: '947101', codigo_sku: '60863', cliente_codigo_oficial: 'COD9471', quantidade: 10, valor: 300, data_implantacao: dia(-5), data_faturamento: dia(-2), status: 'faturado', nota_fiscal: '245118', situacao_pedido: 'Atendido Parcial' },
+        { nr_pedido: '947101', codigo_sku: '61362', cliente_codigo_oficial: 'COD9471', quantidade: 2, valor: 400, data_implantacao: dia(-5), status: 'carteira' },
+        { nr_pedido: '947102', codigo_sku: '60863', cliente_codigo_oficial: 'COD9471', quantidade: 5, valor: 150, data_implantacao: dia(-3), data_faturamento: dia(-1), status: 'faturado', nota_fiscal: '245200', situacao_pedido: 'Atendido Total' },
+        { nr_pedido: '947103', codigo_sku: '60863', cliente_codigo_oficial: 'COD9471', quantidade: 5, valor: 150, data_implantacao: dia(-200), data_faturamento: dia(-190), status: 'faturado', nota_fiscal: '100' },
+      ],
+    });
+    // outro vendedor: a rota está no limite da carteira (40/min) e o admin já está perto dele nesta suíte
+    const tokenAntesConsulta = authToken;
+    authToken = tokenOutro;
+    res = await req('POST', '/api/pedidos', {
+      cliente: { cliente_id: 9471, nome: 'LOJA CONSULTA' }, vendedor_nome: 'Michel Russo',
+      itens: [{ codigo_sku: '60863', quantidade: 10, preco_unitario: 30 }, { codigo_sku: '61362', quantidade: 2, preco_unitario: 200 }],
+      data_pedido: `${dia(-6)}T14:00:00-03:00`, enviado_em: `${dia(-6)}T14:00:00-03:00`,
+    });
+    const idAppConsulta = res.body && res.body.pedido_id;
+    res = await req('GET', '/api/pedidos-oficiais/consulta');
+    const c1 = res.body && (res.body.pedidos || []).find(p => p.nr_pedido === '947101');
+    const c2 = res.body && (res.body.pedidos || []).find(p => p.nr_pedido === '947102');
+    assert(res.status === 200 && c1 && c1.situacao === 'parcial' && c1.valor_carteira === 400 && c1.cliente_id === 9471
+      && c2 && c2.situacao === 'faturado' && c2.notas.includes('245200')
+      && !(res.body.pedidos || []).some(p => p.nr_pedido === '947103'),
+      `consulta: pedidos do ERP dos últimos 60 dias com a situação (${res.status} ${JSON.stringify(c1)})`);
+    assert(idAppConsulta && c1 && c1.app && c1.app.id === idAppConsulta && (res.body.app_ligados || []).some(a => a.id === idAppConsulta),
+      `consulta: o pedido do app aparece ligado ao do ERP com os mesmos produtos (${JSON.stringify(c1 && c1.app)})`);
+    if (idAppConsulta) await req('DELETE', '/api/pedidos/' + idAppConsulta); // não entra nas contas dos testes seguintes
+    authToken = tokenAntesConsulta;
+    // série de 7 dígitos (itens avulsos) aparece, mas nunca é ligada ao pedido do app
+    const lig7 = cp.ligarPedidosDoApp([{ nr_pedido: '1100001', codigo: 'A', implantacao: dia(-9), skus: ['60863'] }],
+      [{ id: 12, codigo_oficial: 'A', dia: dia(-10), skus: ['60863'] }]);
+    assert(lig7.size === 0, 'consulta: pedido do app não liga à série de 7 dígitos');
+  }
+
   // 23) Importação oficial: nr_pedido com zeros à esquerda ("00597502") é o
   // mesmo pedido que "597502" (não cria linha duplicada), e reimportar um
   // relatório com a data de implantação certa corrige a que estava errada
@@ -6233,7 +6287,7 @@ async function main() {
         && !doCanal('VAREJO', 'Lixa Mixteste Grão') && lixaAtac && lixaAtac.lojas === 1 && lixaTodos && lixaTodos.lojas === 1
         && res.body.grupos[disco.g].slice().sort().join() === '81001,81002'
         && !JSON.stringify(res.body.canais).includes('89999'),
-      `mix-inicial: lojas por canal, medidas juntas, P = base, ERP + app uma vez: ${JSON.stringify(res.body && res.body.canais && res.body.canais.VAREJO)}`
+      `mix-inicial: lojas por canal, medidas juntas, P = base, ERP + app uma vez: ${res.status} ${JSON.stringify(res.body && res.body.canais && res.body.canais.VAREJO)}`
     );
   }
 
