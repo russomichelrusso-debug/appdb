@@ -1605,6 +1605,9 @@ no `git add`, mas **o upload pelo site do GitHub passa por cima dele**.
   memória); os `dados_brutos` ficam como vieram. O e-mail mascarado **não** é completado (a BrasilAPI quase nunca tem; o usuário
   pediu só o telefone). Os sócios guardam `dataEntrada`/`faixaEtaria` (código da Receita): "desde DD/MM/AAAA · 31 a 40 anos";
   nome que nenhuma fonte completou leva o selo "abreviado na fonte".
+  **Até 12/2026 nenhuma ficha foi completada** (533 de 533 com `mascarado_completado_em` vazio): a BrasilAPI responde 403 ao
+  User-Agent padrão do `fetch` do Node ("node"); agora `buscarNaBrasilApi` manda `CortagRevolutionTools/1.0`. Chamada nova a
+  serviço externo: mandar User-Agent próprio.
   **Devedor contumaz** (`dados_brutos.devedorContumaz`: `consta`, `conferidoEm`, `lista`; Receita, LC nº 225/2026, só nas fichas
   consultadas no radar-cnpj a partir de 10/2026): na ficha, consta = cartão do topo com borda vermelha, selo e faixa "⚠ Devedor
   contumaz" que abre o detalhe (lista, dia, link oficial); não consta = "✓ Não consta… conferido em" no cartão; sem o campo =
