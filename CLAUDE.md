@@ -2016,10 +2016,11 @@ no `git add`, mas **o upload pelo site do GitHub passa por cima dele**.
   novo" pergunta só pelo que não está salvo (levantamento: Salvar e fechar | Descartar; orçamento: **Guardar rascunho** | Descartar) e
   se o novo é Pedido ou Levantamento, limpa e abre o seletor de cliente. Rascunho do orçamento: `cortagRascunhosOrcamento_v1`, **7 dias**,
   aparece em 🧾 Pedidos (Abrir/✕) com itens e contexto, sai no logout. **Consultar pedido** (⋯ Atalhos e o "Só vou consultar um pedido"
-  do pop-up; `#consultaPedidosModal`): `GET /api/pedidos-oficiais/consulta` (`routes/lib/consultaPedidos.js`, limite de rota de
-  cliente) = **todos os pedidos do ERP dos últimos 60 dias** + os pedidos do app **do vendedor logado**, ligados ao do ERP pelo código
+  do pop-up; `#consultaPedidosModal`): `GET /api/pedidos-oficiais/consulta` (`routes/lib/consultaPedidos.js`, limite da carteira,
+  `lerComCache` com o dia de Brasília nos params) = **todos os pedidos do ERP dos últimos 60 dias** + os pedidos do app **do vendedor logado**, ligados ao do ERP pelo código
   do cliente, implantação de 7 dias antes a 45 depois e produto em comum (promocional = base; mais produtos em comum vence, depois a
-  data mais perto). Situação: bloqueado > à vista aguardando > faturado/em parte/em carteira; app ainda não no ERP mostra "relatório
+  data mais perto; a série de 7 dígitos aparece mas nunca é ligada). Rascunho de uma **alteração** de pedido salvo guarda o
+  `pedidoEditando` e volta como "Atualizar pedido" (achado do `revisor-cortag`: voltava como pedido novo e duplicava). Situação: bloqueado > à vista aguardando > faturado/em parte/em carteira; app ainda não no ERP mostra "relatório
   até DD/MM". Busca por cliente/fantasia/nº/NF, filtros, detalhe com NF, transportadora, o que falta, Rastrear, Abrir no cliente e
   "Mandar a situação no WhatsApp" (comprador cadastrado; senão compartilhar/copiar). Cópia `cortagConsultaPedidos_v1` (abre sem
   internet). A lista 🧾 Pedidos mostra o selo de faturamento do pedido do app ligado ("Nº 676003 · ✓ Faturado…").

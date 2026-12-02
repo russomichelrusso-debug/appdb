@@ -27078,7 +27078,7 @@
         const rascunhos = cliente ? rascunhosDoCliente(cliente.id) : lerRascunhosOrcamento();
         const rascunhosHtml = rascunhos.map(r => `<div class="pedidoSalvoItem">
             <div>
-              <b>Rascunho · ${cliente ? '' : escapeHtml(r.cliente ? r.cliente.nome : 'sem cliente') + ' · '}${escapeHtml(dataHoraCurta(new Date(r.em).toISOString()))}</b>
+              <b>${r.editando ? 'Alteração do pedido' : 'Rascunho'} · ${cliente ? '' : escapeHtml(r.cliente ? r.cliente.nome : 'sem cliente') + ' · '}${escapeHtml(dataHoraCurta(new Date(r.em).toISOString()))}</b>
               <span>${plural(r.itens.length, 'produto', 'produtos')} · ${brl(r.total)} · some em ${RASCUNHO_ORC_DIAS} dias</span>
             </div>
             <div class="pedidoSalvoAcoes">
@@ -27542,6 +27542,8 @@
             classificatorio_desconto: c.classificatorio_desconto, codigo_oficial: c.codigo_oficial } : null,
           itens: state.cart.map(it => ({ cod: String(it.cod), qty: Number(it.qty) })),
           contexto: contextoDoOrcamento(),
+          // alteração de pedido salvo: volta como alteração do mesmo pedido ("Atualizar pedido"), nunca como pedido novo
+          editando: pedidoEditando || null,
         };
         const ok = gravarRascunhosOrcamento([r, ...lerRascunhosOrcamento()]);
         atualizarBotaoPedidosSalvos();
@@ -27561,9 +27563,11 @@
         if (!itens.length) { showToast('Nenhum produto desse rascunho está no catálogo carregado agora — sincronize e tente de novo.', 'erro'); return; }
         if (state.cart.length && !await askConfirm(`Trocar os ${state.cart.length} produto(s) do orçamento atual pelos do rascunho?`, 'Trocar')) return;
         fecharPedidosSalvos();
-        setPedidoEditando(null); // rascunho vira pedido novo
+        // rascunho de pedido novo vira pedido novo; o de uma alteração volta a alterar o mesmo pedido
+        // (antes do setLevCliente, que desliga a edição quando o cliente não é o do pedido)
+        setPedidoEditando(r.editando || null);
         state.cart = itens.map(it => ({ cod: it.cod, qty: it.qty }));
-        if (r.cliente) setLevCliente(r.cliente);
+        if (r.cliente) setLevCliente(loadClientesLocais().find(c => String(c.id) === String(r.cliente.id)) || r.cliente);
         aplicarContextoDoPedido(r.contexto);
         apagarRascunhoOrcamento(id);
         renderResults();
@@ -27640,7 +27644,8 @@
         }
         // feitos sem internet que ainda estão na fila
         for (const f of todosPedidosSalvos().filter(p => p.pendente)) {
-          linhas.push({ chave: 'fila:' + f.idEnvio, tipo: 'fila', p: f, situacao: 'fila', quando: String(f.data_pedido || '').slice(0, 10),
+          const toque = new Date(f.data_pedido);
+          linhas.push({ chave: 'fila:' + f.idEnvio, tipo: 'fila', p: f, situacao: 'fila', quando: isNaN(toque) ? '' : toque.toLocaleDateString('en-CA'),
             cliente_id: f.cliente_id, cliente_nome: f.cliente_nome, busca: `${f.cliente_nome} ${fantasiaDoClienteId(f.cliente_id)}` });
         }
         return linhas.sort((a, b) => String(b.quando).localeCompare(String(a.quando)));

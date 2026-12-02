@@ -2973,6 +2973,9 @@ async function main() {
         { nr_pedido: '947103', codigo_sku: '60863', cliente_codigo_oficial: 'COD9471', quantidade: 5, valor: 150, data_implantacao: dia(-200), data_faturamento: dia(-190), status: 'faturado', nota_fiscal: '100' },
       ],
     });
+    // outro vendedor: a rota está no limite da carteira (40/min) e o admin já está perto dele nesta suíte
+    const tokenAntesConsulta = authToken;
+    authToken = tokenOutro;
     res = await req('POST', '/api/pedidos', {
       cliente: { cliente_id: 9471, nome: 'LOJA CONSULTA' }, vendedor_nome: 'Michel Russo',
       itens: [{ codigo_sku: '60863', quantidade: 10, preco_unitario: 30 }, { codigo_sku: '61362', quantidade: 2, preco_unitario: 200 }],
@@ -2989,6 +2992,11 @@ async function main() {
     assert(idAppConsulta && c1 && c1.app && c1.app.id === idAppConsulta && (res.body.app_ligados || []).some(a => a.id === idAppConsulta),
       `consulta: o pedido do app aparece ligado ao do ERP com os mesmos produtos (${JSON.stringify(c1 && c1.app)})`);
     if (idAppConsulta) await req('DELETE', '/api/pedidos/' + idAppConsulta); // não entra nas contas dos testes seguintes
+    authToken = tokenAntesConsulta;
+    // série de 7 dígitos (itens avulsos) aparece, mas nunca é ligada ao pedido do app
+    const lig7 = cp.ligarPedidosDoApp([{ nr_pedido: '1100001', codigo: 'A', implantacao: dia(-9), skus: ['60863'] }],
+      [{ id: 12, codigo_oficial: 'A', dia: dia(-10), skus: ['60863'] }]);
+    assert(lig7.size === 0, 'consulta: pedido do app não liga à série de 7 dígitos');
   }
 
   // 23) Importação oficial: nr_pedido com zeros à esquerda ("00597502") é o

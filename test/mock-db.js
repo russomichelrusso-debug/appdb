@@ -197,7 +197,7 @@ async function query(sql, params = []) {
   if (s.includes('HEALTH:BANCO')) return { rows: [{ '?column?': 1 }], rowCount: 1 };
   // "Consultar pedido" (routes/pedidosOficiais.js /consulta)
   if (s.includes('/* CONSULTA-PEDIDOS:ERP */')) {
-    const desde = (() => { const d = new Date(); d.setUTCDate(d.getUTCDate() - Number(params[0])); return d.toISOString().slice(0, 10); })();
+    const desde = String(params[0]).slice(0, 10);
     const porNr = new Map();
     for (const it of pedidosOficiaisItens) {
       if (!porNr.has(it.nr_pedido)) porNr.set(it.nr_pedido, []);

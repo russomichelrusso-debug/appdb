@@ -11,6 +11,7 @@
 // P/P1/P2 = base). Vence o que tem mais produtos em comum; empate, a data mais
 // perto. Cada pedido do ERP fica com um pedido do app só (o mais antigo
 // primeiro), pra dois pedidos do app no mesmo dia não apontarem pro mesmo.
+// A série de 7 dígitos (itens avulsos) aparece na lista, mas não é ligada.
 
 const { JANELA_DIAS_ANTES, JANELA_DIAS_DEPOIS, diaISO } = require('./comprasApp');
 
@@ -50,7 +51,8 @@ function situacaoDoPedido(p) {
 function ligarPedidosDoApp(erp, app) {
   const porCodigo = new Map();
   for (const p of erp) {
-    if (!p.codigo) continue;
+    // série de 7 dígitos (10xxxxx-13xxxxx): itens avulsos, nunca o pedido que o vendedor fechou no app
+    if (!p.codigo || nrNormalizado(p.nr_pedido).length > 6) continue;
     const c = String(p.codigo);
     if (!porCodigo.has(c)) porCodigo.set(c, []);
     porCodigo.get(c).push(p);
