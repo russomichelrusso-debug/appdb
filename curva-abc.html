@@ -914,6 +914,29 @@
   </div>
 
   <script>
+    // Voltar pro app (12/2026, print do usuário: o app aparecia com a barra do Chrome no topo). A Ficha e a
+    // Curva ABC do cliente abrem em aba nova (window.open): no app instalado do Android essa aba é do Chrome,
+    // e o "‹"/link pro index.html carregava o app DENTRO dela, com a barra vermelha de endereço e o ✕. Com a
+    // página aberta pelo app, o app continua aberto embaixo: fecha esta aba (e, com parâmetros, manda o app
+    // pra lá); sem isso (mesma aba, link do WhatsApp), navega como antes.
+    function irProApp(url) {
+      url = url || 'index.html';
+      let app = null;
+      try { if (window.opener && !window.opener.closed && window.opener.location.origin === location.origin) app = window.opener; } catch (e) { app = null; }
+      if (!app) { location.href = url; return; }
+      try {
+        if (url !== 'index.html') app.location.href = new URL(url, location.href).href;
+        app.focus();
+      } catch (e) { location.href = url; return; }
+      window.close();
+      setTimeout(() => { if (!window.closed) location.href = url; }, 400); // o navegador não deixou fechar
+    }
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest && e.target.closest('a.subVoltar');
+      if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      irProApp(a.getAttribute('href'));
+    });
     // =================================================================
     // ---- Login/sessão: mesmíssimo esquema do index.html (Google      -
     // ---- Identity Services + token de sessão verificado no backend). -
@@ -1478,7 +1501,7 @@
       const acao = btn.dataset.cliAcao;
       if (acao === 'historico') { abrirHistoricoCliente(id, btn.dataset.nome || ''); return; }
       if (acao === 'gaveta') { abrirGaveta(id, btn.dataset.nome || '', btn); return; }
-      location.href = `index.html?${new URLSearchParams({ cliente: id, acao })}`;
+      irProApp(`index.html?${new URLSearchParams({ cliente: id, acao })}`);
     }
 
     // ---- Gaveta do cliente (nome nas listas do Dashboard) ----
@@ -1742,12 +1765,12 @@
       if (acao === 'fechar') { fecharGaveta(); return; }
       if (acao === 'historico') { const nome = gaveta.nome; fecharGaveta(); abrirHistoricoCliente(id, nome); return; }
       if (acao === 'faixa') {
-        location.href = `index.html?${new URLSearchParams({ cliente: id, acao: 'faixa', alvo: btn.dataset.alvo, rotulo: btn.dataset.rotulo })}`;
+        irProApp(`index.html?${new URLSearchParams({ cliente: id, acao: 'faixa', alvo: btn.dataset.alvo, rotulo: btn.dataset.rotulo })}`);
         return;
       }
       const params = new URLSearchParams({ cliente: id, acao: acao === 'app' ? 'ver' : 'proposta' });
       if (acao === 'proposta' && gaveta.sel.size) params.set('itens', [...gaveta.sel].map(([cod, qtd]) => `${cod}:${qtd}`).join(','));
-      location.href = `index.html?${params}`;
+      irProApp(`index.html?${params}`);
     }
     function renderListaAlerta(hostId, lista, detalheFn) {
       const host = document.getElementById(hostId);
