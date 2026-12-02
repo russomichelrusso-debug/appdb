@@ -238,7 +238,11 @@ Pegadinhas de ambiente:
   **não** instalado; ✕ esconde 7 dias, `cortagInstalarDispensado_v1`). Quem já tem o app instalado e abre pelo atalho
   antigo não vê a faixa (o Chrome não avisa): orientar a apagar o atalho e usar o ícone do app (ou menu do Chrome › "Abrir
   no app"). Ficha/Histórico abrem em aba nova (`window.open`) de propósito (não perder o orçamento): no app instalado
-  aparecem com a barra do Chrome — esperado. O `<meta name="theme-color">` era `var(--red)` (inválido: CSS não vale em meta).
+  aparecem com a barra do Chrome — esperado. **Mas o "‹" delas não pode abrir o app nessa aba** (PR #409, 12/2026, print do
+  usuário: o app inteiro aparecia com a barra vermelha do Chrome, ✕ e endereço, depois de voltar da Ficha): `irProApp`
+  (Ficha, Curva ABC/Dashboard, Calculadora) fecha a aba quando ela foi aberta pelo app (`window.opener` do mesmo site) e, com
+  parâmetros (`?cliente=…&acao=…`, `importarCalculo`), manda o app de baixo pro endereço antes; sem app embaixo, navega como
+  antes. Link novo dessas páginas pro `index.html`: `irProApp(url)`, nunca `location.href`. O `<meta name="theme-color">` era `var(--red)` (inválido: CSS não vale em meta).
 - Proteção contra iframe: `frame-ancestors` no `<meta>` não vale (só em cabeçalho, e o GitHub Pages
   não manda). Cada página começa escondida (`#antiFrame`) e só aparece fora de frame; página nova
   separada leva o mesmo trecho no `<head>`.
