@@ -162,7 +162,10 @@ Pegadinhas de ambiente:
   "conexão nova". Rota lenta com muitas consultas = juntar consultas (como o lote 6); com poucas e muita espera = pool/conexão.
   **Log de 06/11/2026 com essa linha:** cada consulta custa **~180 ms** (não ~1 s, como se achava: o resto era espera de
   conexão). Na abertura do app ~20 requisições juntas disputavam as 10 conexões do pool (espera de 1,3 a 5,9 s; o usuário subiu
-  `PG_POOL_MAX` pra 15 no Render). Toda requisição gastava 1 consulta só pra conferir o login: agora a sessão conferida fica em
+  `PG_POOL_MAX` pra 15 no Render; **desde 02/12/2026 é 12**: o pooler do Supabase também aceita 15 e as conexões paradas ficam
+  abertas 2 h, então o servidor antigo segurava as 15 e, no deploy, o novo caía na largada com `EMAXCONNSESSION` ("max clients reached";
+  deploys dos PRs #405 e #407 com `update_failed`, o servidor velho continuou no ar). `PG_POOL_MAX` sempre abaixo do pool do Supabase;
+  deploy com `update_failed`: olhar o log do Render antes de achar que a correção está no ar). Toda requisição gastava 1 consulta só pra conferir o login: agora a sessão conferida fica em
   memória por até 60 s (`requireAuth`, `middleware/auth.js`; `SESSAO_CACHE_MS`, 0 desliga). Logout, desativar, excluir e trocar o
   nome limpam na hora (`esquecerSessao`/`esquecerSessoesDoUsuario`); sessão apagada direto por SQL vale até 60 s. Rota nova que
   mude o usuário ou apague sessão chama a limpeza. Na v2 (várias instâncias) a limpeza não chega nas outras.
