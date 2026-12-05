@@ -20192,6 +20192,25 @@
         document.getElementById('whatsCompradorOverlay').classList.add('hidden');
         document.getElementById('whatsCompradorModal').classList.add('hidden');
       }
+      // DDD pra completar número da agenda salvo sem ele: o telefone comercial digitado, o da ficha
+      // de CNPJ, o WhatsApp atual do comprador e, por fim, o do vendedor
+      function dddDeContexto(cliente) {
+        const local = cliente ? loadClientesLocais().find(c => String(c.id) === String(cliente.id)) || {} : {};
+        const atual = cliente ? whatsCompradorDoCliente(cliente) : null;
+        const candidatos = [document.getElementById('contatoTelefone').value, local.telefone_ficha, cliente && cliente.telefone_ficha,
+          atual && atual.numero, telefoneDoVendedor()];
+        for (const t of candidatos) {
+          const n = normalizarWhatsBr(t);
+          if (n) return n.slice(2, 4);
+        }
+        return '';
+      }
+      // "99812-4471"/"3025-1180" (sem DDD) + "44" -> "5544998124471"; senão null
+      function numeroSemDddComDdd(texto, ddd) {
+        const d = String(texto || '').replace(/\D/g, '');
+        if (!ddd || (d.length !== 8 && d.length !== 9)) return null;
+        return normalizarWhatsBr(ddd + d);
+      }
       async function escolherWhatsDosContatos() {
         let escolhidos;
         try {
@@ -20214,10 +20233,22 @@
         }
         const contato = escolhidos && escolhidos[0];
         if (!contato) return; // fechou sem escolher
-        const nums = (contato.tel || []).map(normalizarWhatsBr).filter(Boolean);
-        if (nums.length === 0) { showToast('Esse contato não tem número de celular com DDD', 'erro'); return; }
         const nome = String((contato.name && contato.name[0]) || '').trim();
         if (nome) document.getElementById('whatsCompradorNome').value = nome.slice(0, 100);
+        // contato salvo sem DDD ("99812-4471", comum pra número da cidade): completa com o DDD
+        // da loja ou do vendedor. Antes o app só avisava e deixava o campo vazio, e o Salvar
+        // gravava os e-mails sem o comprador (cliente novo 1056, 04/12/2026).
+        const ddd = dddDeContexto(whatsEditando);
+        const brutos = (contato.tel || []).map(t => String(t || '').trim()).filter(Boolean);
+        const nums = brutos.map(t => normalizarWhatsBr(t) || numeroSemDddComDdd(t, ddd)).filter(Boolean);
+        if (nums.length === 0) {
+          // deixa o número na tela pra corrigir à mão (a prévia diz o que falta)
+          if (brutos.length) document.getElementById('whatsCompradorNumero').value = brutos[0];
+          atualizarPreviaWhats();
+          showToast(brutos.length ? 'Confira o número do contato: falta o DDD ou ele está incompleto' : 'Esse contato não tem telefone', 'erro');
+          document.getElementById('whatsCompradorNumero').focus();
+          return;
+        }
         // celular (9 dígitos) primeiro; vários números ficam como pílulas
         const celular = nums.find(n => n.length === 13) || nums[0];
         document.getElementById('whatsCompradorNumero').value = formatarWhatsBr(celular);
