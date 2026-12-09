@@ -28887,6 +28887,9 @@
         const codigo = await codigoVerificacaoPacb(JSON.stringify(dadosDoAcordoPacb(a)), digestoBase, a.assRep, a.idEnvio);
         const { escrever, assinar, registro } = await escritorPacb(doc, pg);
         await assinar(a.assRep, 347.5);
+        // a data do cliente: o PDF assinado com certificado (carimbo "Assinado de forma digital") e a
+        // folha assinada à mão voltam com o campo em branco; vale o dia em que voltou assinado
+        escrever(hoje, 501, 392, 50, 9);
         escrever(hoje, 501, 365, 50, 9);
         escrever(hoje, 501, 335, 50, 9);
         registro([
