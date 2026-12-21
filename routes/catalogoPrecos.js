@@ -78,7 +78,7 @@ function converterPlanilha(buffer) {
     if (!row) continue;
     const uf = row[0];
     if (!ESTADOS_EXATOS.has(uf)) continue;
-    estadosColunas[uf] = { colSt: row[7] };
+    estadosColunas[uf] = { colSt: row[7], linha: row };
   }
   if (Object.keys(estadosColunas).length < 5) {
     throw new ErroPlanilha('Não encontrei os 5 estados esperados (MG,RJ,PR,SC,RS) na aba "Referência Estados". A planilha pode ter mudado de formato.');
@@ -87,6 +87,13 @@ function converterPlanilha(buffer) {
   // reabrir esse cálculo pra cada uma das ~1800 linhas de produto abaixo)
   const idxStPorEstado = {};
   for (const uf of ESTADOS_EXATOS) idxStPorEstado[uf] = estadosColunas[uf].colSt - 1;
+
+  // ICMS-ST em guia (12/2026): produto que saiu do protocolo de ST com SP (PR: Protocolo
+  // ICMS 111/2026) vem sem ST retido, e o comprador recolhe o ICMS-ST em guia na entrada.
+  // A coluna "% ST INFORMATIVO" da "Referência Estados" diz em que coluna da TRIBUTAÇÃO
+  // está esse % (sobre o preço com IPI). Achada pelo título, não por posição; só o PR
+  // (decisão do usuário). Sem a coluna, a importação segue e devolve um aviso.
+  const idxStGuiaPr = colunaStInformativo(linhasRef, estadosColunas);
 
   // TRIBUTAÇÃO: linha 3 (índice 2) = cabeçalho, dados a partir da linha 4 (índice 3).
   // Extrai só os campos que realmente precisamos de cada linha (código, nome,
@@ -104,9 +111,16 @@ function converterPlanilha(buffer) {
       const v = cel(idxStPorEstado[uf]);
       if (typeof v === 'number') pctStPorEstado[uf] = v;
     }
+    // só quando a nota não traz ST retido no PR (as duas nunca vêm juntas na lista de 11/2026)
+    let stGuia = null;
+    if (idxStGuiaPr != null && !(pctStPorEstado.PR > 0)) {
+      let v = cel(idxStGuiaPr);
+      if (typeof v === 'number' && v >= 2 && v < 100) v /= 100; // planilha com o % escrito (32,28) em vez de fração
+      if (typeof v === 'number' && v > 0 && v < 2) stGuia = { PR: Math.round(v * 1e6) / 1e6 };
+    }
     tribPorCodigo[codigo] = {
       nome: cel(1), emb: cel(2) || 1, ncm: cel(4), ipi: Number(cel(5)) || 0,
-      familia: cel(173), pctStPorEstado,
+      familia: cel(173), pctStPorEstado, stGuia,
     };
   }
   delete wb.Sheets['TRIBUTAÇÃO']; // libera a planilha bruta da memória assim que já extraímos o que precisava
@@ -128,7 +142,7 @@ function converterPlanilha(buffer) {
     const prec = precPorCodigo[codigo];
     if (!prec) continue; // produto sem precificação, ignora
 
-    const { nome, emb, ncm, ipi, familia, pctStPorEstado } = trib;
+    const { nome, emb, ncm, ipi, familia, pctStPorEstado, stGuia } = trib;
     // Duas colunas indicam Preço Fixo: coluna U (índice 0-based 20), marcada
     // com o texto literal "PREÇO FIXO", e coluna V (índice 21, "NOVA
     // PRECIFICAÇÃO CORTADORES"), marcada com "PF" - essa segunda também é
@@ -173,10 +187,26 @@ function converterPlanilha(buffer) {
       canais_fx: ehPrecoFixo ? ['VAREJO', 'ATACADO', 'E-COMMERCE'] : [],
       precos: precosPorCanal,
       precos_sem_imposto: precosSemImpostoPorCanal,
+      st_guia: stGuia,
     });
   }
 
+  produtos.semStInformativo = idxStGuiaPr == null;
   return produtos;
+}
+
+const normTitulo = (v) => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+// índice 0-based da coluna "% ST INFORMATIVO" do PR na TRIBUTAÇÃO, ou null
+function colunaStInformativo(linhasRef, estadosColunas) {
+  if (!estadosColunas.PR) return null;
+  for (let i = 0; i < 4 && i < linhasRef.length; i++) {
+    const row = linhasRef[i] || [];
+    const j = row.findIndex(v => normTitulo(v) === '% ST INFORMATIVO');
+    if (j < 0) continue;
+    const col = estadosColunas.PR.linha[j];
+    return typeof col === 'number' && col >= 1 ? col - 1 : null;
+  }
+  return null;
 }
 
 // Importa a planilha inteira (base64) e substitui o catálogo completo no
@@ -250,14 +280,15 @@ async function importarCatalogoPrecos(buffer, usuario, opcoes = {}) {
       }
     }
     await client.query(
-      `INSERT INTO catalogo_precos (codigo_sku, nome, emb, ncm, ipi, familia, preco_fixo, canais_fx, precos, precos_sem_imposto, atualizado_em)
+      `INSERT INTO catalogo_precos (codigo_sku, nome, emb, ncm, ipi, familia, preco_fixo, canais_fx, precos, precos_sem_imposto, atualizado_em, st_guia)
        SELECT * FROM UNNEST(
-         $1::text[], $2::text[], $3::int[], $4::text[], $5::numeric[], $6::text[], $7::boolean[], $8::jsonb[], $9::jsonb[], $10::jsonb[], $11::timestamptz[]
+         $1::text[], $2::text[], $3::int[], $4::text[], $5::numeric[], $6::text[], $7::boolean[], $8::jsonb[], $9::jsonb[], $10::jsonb[], $11::timestamptz[], $12::jsonb[]
        )
        ON CONFLICT (codigo_sku) DO UPDATE SET
          nome = EXCLUDED.nome, emb = EXCLUDED.emb, ncm = EXCLUDED.ncm, ipi = EXCLUDED.ipi,
          familia = EXCLUDED.familia, preco_fixo = EXCLUDED.preco_fixo, canais_fx = EXCLUDED.canais_fx,
-         precos = EXCLUDED.precos, precos_sem_imposto = EXCLUDED.precos_sem_imposto, atualizado_em = EXCLUDED.atualizado_em`,
+         precos = EXCLUDED.precos, precos_sem_imposto = EXCLUDED.precos_sem_imposto, atualizado_em = EXCLUDED.atualizado_em,
+         st_guia = EXCLUDED.st_guia`,
       [
         produtos.map(p => p.codigo_sku),
         produtos.map(p => p.nome),
@@ -273,6 +304,7 @@ async function importarCatalogoPrecos(buffer, usuario, opcoes = {}) {
         produtos.map(p => JSON.stringify(p.precos)),
         produtos.map(p => JSON.stringify(p.precos_sem_imposto)),
         produtos.map(() => new Date()),
+        produtos.map(p => (p.st_guia ? JSON.stringify(p.st_guia) : null)),
       ]
     );
     // Produto novo da lista entra também no cadastro de produtos (o que pedido e
@@ -304,7 +336,14 @@ async function importarCatalogoPrecos(buffer, usuario, opcoes = {}) {
     esquecerCatalogo(); // "Descontinuado" passa a valer pelo catálogo novo na próxima consulta
     await registrarImportacao(usuario?.id, 'catalogo-precos/importar', produtos.length);
     await avisarImportacao('catalogo-precos', quantos(produtos.length, 'produto', 'produtos'));
-    return { status: 200, json: { ok: true, produtosImportados: produtos.length, produtosRemovidos: removidos.rowCount, produtosNovos: produtosCriados.rowCount || 0 } };
+    const json = { ok: true, produtosImportados: produtos.length, produtosRemovidos: removidos.rowCount, produtosNovos: produtosCriados.rowCount || 0,
+      produtosComStGuia: produtos.filter(p => p.st_guia).length };
+    if (produtos.semStInformativo) {
+      json.aviso = 'A planilha não tem a coluna "% ST INFORMATIVO" do PR (aba Referência Estados): o ICMS-ST em guia dos itens sem ST retido não vai aparecer nos preços do PR.';
+    } else if (json.produtosComStGuia === 0) {
+      json.aviso = 'A coluna "% ST INFORMATIVO" do PR veio sem nenhum % (aba TRIBUTAÇÃO): nenhum preço do PR vai mostrar ICMS-ST em guia.';
+    }
+    return { status: 200, json };
   } catch (e) {
     if (client) {
       try { await client.query('ROLLBACK'); } catch (rollbackErr) { console.error('Erro no rollback:', rollbackErr); }
@@ -350,7 +389,7 @@ router.get('/', async (req, res) => {
     // do cache enquanto a tabela não mudar (routes/lib/cacheTabela.js: ~1,25 MB
     // por leitura era o maior gasto de egress do Supabase)
     const rows = await lerComCache('catalogo_precos', 'catalogo_precos',
-      'SELECT codigo_sku, nome, emb, ncm, ipi, familia, preco_fixo, canais_fx, precos, precos_sem_imposto FROM catalogo_precos ORDER BY codigo_sku');
+      'SELECT codigo_sku, nome, emb, ncm, ipi, familia, preco_fixo, canais_fx, precos, precos_sem_imposto, st_guia FROM catalogo_precos ORDER BY codigo_sku');
     const { corpo, etag } = respostaDoCatalogo(rows);
     // no-cache = o navegador guarda, mas pergunta toda vez (If-None-Match); o res.send responde 304 quando bate
     res.set('Cache-Control', 'private, no-cache');

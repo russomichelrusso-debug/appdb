@@ -3643,6 +3643,30 @@ async function main() {
     res = await req('POST', '/api/catalogo-precos/importar', { arquivoBase64: listaPrecos(['CAT05'], 40).toString('base64') });
     assert(res.status === 200 && res.body.produtosRemovidos === 18 && mockDb.__getCatalogoPrecos().length === 1,
       `importação manual da Lista de Preços pelo Painel continua sem a trava dos 5%: ${JSON.stringify(res.body)}`);
+    assert(/% ST INFORMATIVO/.test(res.body.aviso || ''),
+      `Lista de Preços sem a coluna "% ST INFORMATIVO" importa e avisa no Painel: ${JSON.stringify(res.body)}`);
+    {
+      // ICMS-ST em guia (12/2026): a coluna "% ST INFORMATIVO" da Referência Estados (achada pelo título)
+      // diz onde está o % do PR na TRIBUTAÇÃO; só vale no item sem ST retido no PR
+      const ref = [[], ['Estado', 'Estado', 'Região', 'Coluna Preço', 'x', 'x', 'x', 'Coluna ST Estado', 'x', '% ST INFORMATIVO'], [],
+        ...ufsExatas.map((uf, i) => [uf, null, null, null, null, null, null, 11 + i, null, uf === 'PR' ? 16 : null])];
+      const trib = (c, stPr, info) => { const r = [c, 'PRODUTO ' + c, 10, null, '82055900', 0.05, null, null, null, null, 0.1, 0.1, stPr, 0.1, 0.1, info]; return r; };
+      const xls = planilha({
+        'Referência Estados': ref,
+        'TRIBUTAÇÃO': [[], [], [], trib('GUIA01', null, 0.322773), trib('RETIDO01', 0.2, 0.1), trib('NADA01', null, null)],
+        'PRECIFICAÇÃO': [[], [], [], ...['GUIA01', 'RETIDO01', 'NADA01'].map(c => [c, null, ...Array.from({ length: 18 }, (_, i) => 50 + i)])],
+      });
+      const r = await req('POST', '/api/catalogo-precos/importar', { arquivoBase64: xls.toString('base64') });
+      const cat = (c) => mockDb.__getCatalogoPrecos().find(x => x.codigo_sku === c);
+      assert(r.status === 200 && !r.body.aviso && r.body.produtosComStGuia === 1 && cat('GUIA01').st_guia.PR === 0.322773
+        && !cat('RETIDO01').st_guia && !cat('NADA01').st_guia
+        && Math.abs(cat('GUIA01').precos.VAREJO.PR - cat('GUIA01').precos_sem_imposto.VAREJO.PR * 1.05) < 1e-6,
+        `Lista de Preços: % ST INFORMATIVO do PR vira st_guia só no item sem ST retido (preço da nota sem ele): ${JSON.stringify([r.body, cat('GUIA01').st_guia, cat('RETIDO01').st_guia, cat('GUIA01').precos.VAREJO.PR])}`);
+      const g = await req('GET', '/api/catalogo-precos');
+      const gp = (g.body.produtos || []).find(x => x.codigo_sku === 'GUIA01');
+      assert(g.status === 200 && gp && gp.st_guia && gp.st_guia.PR === 0.322773, `GET /api/catalogo-precos manda o st_guia: ${JSON.stringify(gp && gp.st_guia)}`);
+      res = await req('POST', '/api/catalogo-precos/importar', { arquivoBase64: listaPrecos(['CAT05'], 40).toString('base64') });
+    }
     // Painel: o cadastro de produtos guarda o que saiu do catálogo, então "total" nunca bate com o
     // catálogo; a contagem diz o tamanho do catálogo e quantos dele faltam no cadastro
     res = await req('GET', '/api/produtos/contagem');
@@ -4796,6 +4820,30 @@ async function main() {
     const excluiAdmin2 = await req('DELETE', `/api/auth/usuarios/${outroAdmin.id}`);
     assert(excluiAdmin2.status === 200 && !mockDb.__getUsuarios().some(u => u.id === outroAdmin.id), 'excluir usuário sem pedido nem importação continua funcionando');
     googleFalso = null;
+  }
+
+  {
+    // ICMS-ST em guia no PR (index.html pctStGuia/avisoStGuiaPr, 12/2026): só no PR, promocional P/P1/P2
+    // segue o código base, e o recado leva o valor estimado sem prazo nem frete FOB
+    const fs = require('fs');
+    const vm = require('vm');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const pegar = (nome) => (html.match(new RegExp(`function ${nome}\\([^)]*\\) \\{[\\s\\S]*?\\r?\\n      \\}`)) || [''])[0];
+    const ctx = { state: { uf: 'PR' }, DB: { productIndex: { 62796: { c: '62796', stGuia: { PR: 0.322773 } } } }, brl: (v) => 'R$ ' + v.toFixed(2) };
+    vm.createContext(ctx);
+    vm.runInContext(pegar('pctStGuia') + '\n' + pegar('avisoStGuiaPr'), ctx);
+    const disco = ctx.DB.productIndex['62796'];
+    const promo = { c: 'P162796' }; // promocional sem o campo: vale o do base
+    const bloco = { c: '60950' };
+    const noPr = [ctx.pctStGuia(disco), ctx.pctStGuia(promo), ctx.pctStGuia(bloco)];
+    const aviso = ctx.avisoStGuiaPr([{ p: disco, lineTotal: 100 }, { p: bloco, lineTotal: 50 }]);
+    ctx.state.uf = 'SP';
+    const emSp = [ctx.pctStGuia(disco), ctx.avisoStGuiaPr([{ p: disco, lineTotal: 100 }])];
+    assert(noPr[0] === 0.322773 && noPr[1] === 0.322773 && noPr[2] === 0
+      && aviso && aviso.marcados.size === 1 && aviso.marcados.has('62796') && /R\$ 32\.28/.test(aviso.frases.join(' '))
+      && /guia \(GR-PR\)/.test(aviso.frases.join(' ')) && !/FOB|DAS/.test(aviso.frases.join(' '))
+      && emSp[0] === 0 && emSp[1] === null && !/ST_PR_2026/.test(html),
+      `ICMS-ST em guia só no PR, promocional pelo base, recado com o valor: ${JSON.stringify({ noPr, aviso: aviso && aviso.frases, emSp })}`);
   }
 
   {

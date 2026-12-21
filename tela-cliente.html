@@ -624,8 +624,9 @@
       </div>
       <aside class="lado">
         <div class="cartao">
-          <span class="rot">Total com impostos</span>
+          <span class="rot" id="totalRot">Total com impostos</span>
           <span class="totalGrande" id="totalTxt"></span>
+          <span class="rot hidden" id="stGuiaTxt"></span>
           <span class="rot" id="contagemTxt"></span>
           <span class="economia hidden" id="economiaTxt"></span>
         </div>
@@ -1025,9 +1026,17 @@
       }
     }
 
+    function rotuloDoTotal() {
+      return estado && estado.stGuia ? 'Custo final (com ICMS-ST em guia)' : 'Total com impostos';
+    }
     function desenharLado() {
       const itens = estado.itens;
       document.getElementById('totalTxt').textContent = brl(estado.total);
+      // ICMS-ST em guia (PR, 12/2026): o celular manda os preços finais (nota + ST que o comprador recolhe em guia)
+      document.getElementById('totalRot').textContent = rotuloDoTotal();
+      const stGuiaTxt = document.getElementById('stGuiaTxt');
+      stGuiaTxt.textContent = estado.stGuia ? `Nota da Cortag ${brl(estado.total - estado.stGuia)} + ICMS-ST a recolher em guia ${brl(estado.stGuia)}` : '';
+      stGuiaTxt.classList.toggle('hidden', !estado.stGuia);
       const unidades = itens.reduce((s, it) => s + (Number(it.qtd) || 0), 0);
       document.getElementById('contagemTxt').textContent =
         `${itens.length} ${itens.length === 1 ? 'produto' : 'produtos'} · ${unidades.toLocaleString('pt-BR')} ${unidades === 1 ? 'unidade' : 'unidades'}`;
@@ -1050,7 +1059,7 @@
       const camp = estado.campanha;
       document.getElementById('campanhaCartao').classList.toggle('hidden', !camp);
       document.getElementById('campanhaTxt').textContent = camp || '';
-      document.getElementById('rodapeTxt').textContent = `Preços com impostos${estado.uf ? ' · ' + estado.uf : ''} · valem para hoje`;
+      document.getElementById('rodapeTxt').textContent = `${estado.stGuia ? 'Preços finais com ICMS-ST em guia' : 'Preços com impostos'}${estado.uf ? ' · ' + estado.uf : ''} · valem para hoje`;
     }
 
     // ---------------- catálogo comandado pelo celular (11/2026) ----------------
@@ -1203,7 +1212,7 @@
           ${meta ? `<div class="catLadoMeta"><span>${escapeHtml(meta.texto || '')}</span><div class="barra" aria-hidden="true"><div style="width:${(f * 100).toFixed(1)}%"></div></div></div>` : ''}
           ${Number(estado.economia) >= 0.01 ? `<div class="catLadoEco">Economia com campanhas: ${brl(estado.economia)}</div>` : ''}
           ${estado.pagamento ? `<div class="catLadoPag"><span>Pagamento</span><b>${escapeHtml(estado.pagamento)}</b></div>` : ''}
-          <div class="total"><span>Total com impostos</span><b>${brl(estado.total)}</b></div>
+          <div class="total"><span>${rotuloDoTotal()}</span><b>${brl(estado.total)}</b></div>
         </div>`;
       lado.querySelectorAll('[data-lado-foto]').forEach(el => {
         const it = estado.itens[Number(el.dataset.ladoFoto)];

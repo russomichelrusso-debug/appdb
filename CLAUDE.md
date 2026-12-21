@@ -598,18 +598,22 @@ no `git add`, mas **o upload pelo site do GitHub passa por cima dele**.
     01/11 e 30/11/2025; os outros 87 ainda mostram o código). Nome vem de `produtos` primeiro;
     `descricao` só entra quando o código não está no catálogo.
 
-- **Recado de ICMS-ST do Paraná no orçamento** (09/2026): pelos Protocolos ICMS 111/2026 e 95/2026,
-  1.131 códigos saem da substituição tributária no PR em 01/10/2026 (lista em `ST_PR_2026`,
-  `index.html`, tirada da planilha de exclusão; promocional P/P1/P2 cai no código base). Com
-  estado PR e algum desses itens no carrinho, o PDF, a imagem e o texto do WhatsApp marcam o item
-  com (\*) e trazem o recado (`avisoStPr2026`): antes de 01/10 avisa que a nota faturada depois
-  sai sem ST e menor; depois de 01/10, se o preço ainda tiver ST (catálogo não atualizado), avisa
-  que a nota sai menor. O texto muda pelo regime da ficha de CNPJ — Simples/MEI (ICMS da revenda
-  no DAS) × regime normal (crédito do ICMS destacado) — que vai no `/api/clientes/sync`
-  (`regime_tributario`) pra funcionar offline. O aviso some sozinho depois de 31/12/2026. Em
-  09/2026 no PR: 193 clientes Simples, 96 regime normal, nenhum MEI; 156 clientes sem ficha
-  (regime desconhecido, recado sem a frase do regime). **O preço em si não muda sozinho** — em
-  01/10 o catálogo precisa vir sem ST nesses itens (LISTA PADRÃO nova ou correção no banco).
+- **Preço final com o ICMS-ST em guia no PR** (12/2026, mockups "Cortag · Preço final com ST em guia (PR)"; troca o recado de
+  09/2026, que dizia que a nota sairia menor e que o ICMS ia no DAS — errado). O Protocolo ICMS 111/2026 revogou o 29/2013 (PR-SP):
+  ~1.146 códigos vêm na nota da Cortag **sem ST retido** e, pelo RICMS/PR (Anexo IX, art. 11; art. 74 VII "a"), o **comprador
+  recolhe o ICMS-ST em guia (GR-PR) na entrada**. A Cortag não muda nada (sem regime especial). Decisões do usuário: **só PR**,
+  **preço final em destaque** (nota + ST em guia), recado **sem frete FOB** nem DAS e sem prazo. O % vem da **Lista de Preços**:
+  coluna "% ST INFORMATIVO" da aba "Referência Estados" (achada pelo título; a do PR aponta pra coluna da TRIBUTAÇÃO, % sobre o
+  preço com IPI, conferido com a fórmula da MVA ajustada: disco 62796 = 32,28%, riscador 60003 = 23,77%). A importação grava
+  `catalogo_precos.st_guia` = `{"PR": 0.3228}` **só no item sem ST retido no PR** (as duas colunas nunca vêm juntas; 80 itens ainda
+  têm ST retido) e o `GET /api/catalogo-precos` manda; planilha sem a coluna importa e devolve `aviso` no Painel. No app,
+  `pctStGuia(p)` (promocional P/P1/P2 cai no base) e `cartTotals` devolvem `stGuia`/`totalFinal` e, por linha, `cpFinal`/
+  `lineTotalFinal`/`stGuiaTotal`: **`total`/`cp` continuam sendo a nota** — pedido, CSV do ERP, pedido mínimo, classificatório e
+  campanhas não mudam. Preço final (com "(\*)" e "nota R$ X + ST em guia R$ Y") no card da busca, tabela do laptop, gaveta (Total da
+  nota menor, "+ ICMS-ST em guia (estimado)" e **Custo final para o cliente**; recado no fim da lista de itens), barra do orçamento,
+  PDF (coluna ST com "(guia)", Total da nota, Custo final), imagem, texto do WhatsApp, Apresentação, card de oferta/Catálogo
+  (`ofertaDoProduto`) e tela do cliente no tablet. Recado: `avisoStGuiaPr` (em `avisosDoOrcamento`). A lista fixa `ST_PR_2026`
+  (1.131 códigos, desatualizada) saiu. Tabela de preço nova = o % novo entra sozinho na importação.
 
 - **IPI programado por data** (10/2026, comunicado da Adm. de Vendas de 22/10/2026: Bloco de Espuma 60950 com IPI de 3,25%
   em pedidos implantados e faturados a partir de 01/11/2026; no catálogo estava com IPI 0). `IPI_PROGRAMADO` (`index.html`):

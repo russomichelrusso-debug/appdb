@@ -543,10 +543,11 @@ async function query(sql, params = []) {
     return { rows: [{ total: catalogoPrecos.length, sairiam: catalogoPrecos.filter(p => !params[0].includes(p.codigo_sku)).length }] };
   }
   if (s.includes('INSERT INTO CATALOGO_PRECOS')) {
-    const [cods, nomes, embs, ncms, ipis, familias, fixos, canaisFx, precos, semImposto] = params;
+    const [cods, nomes, embs, ncms, ipis, familias, fixos, canaisFx, precos, semImposto, , stGuia] = params;
     cods.forEach((c, i) => {
       const linha = { codigo_sku: c, nome: nomes[i], emb: embs[i], ncm: ncms[i], ipi: ipis[i], familia: familias[i], preco_fixo: fixos[i],
-        canais_fx: JSON.parse(canaisFx[i]), precos: JSON.parse(precos[i]), precos_sem_imposto: JSON.parse(semImposto[i]) };
+        canais_fx: JSON.parse(canaisFx[i]), precos: JSON.parse(precos[i]), precos_sem_imposto: JSON.parse(semImposto[i]),
+        st_guia: stGuia && stGuia[i] ? JSON.parse(stGuia[i]) : null };
       const j = catalogoPrecos.findIndex(p => p.codigo_sku === c);
       if (j === -1) catalogoPrecos.push(linha); else catalogoPrecos[j] = linha;
     });
@@ -2105,7 +2106,7 @@ async function query(sql, params = []) {
 
   // catalogo_precos (routes/catalogoPrecos.js) - usado pela geração em
   // lote de produtos promocionais (routes/produtosPromocionais.js).
-  if (s === 'SELECT CODIGO_SKU, NOME, EMB, NCM, IPI, FAMILIA, PRECO_FIXO, CANAIS_FX, PRECOS, PRECOS_SEM_IMPOSTO FROM CATALOGO_PRECOS ORDER BY CODIGO_SKU') {
+  if (s === 'SELECT CODIGO_SKU, NOME, EMB, NCM, IPI, FAMILIA, PRECO_FIXO, CANAIS_FX, PRECOS, PRECOS_SEM_IMPOSTO, ST_GUIA FROM CATALOGO_PRECOS ORDER BY CODIGO_SKU') {
     return { rows: [...catalogoPrecos].sort((a, b) => String(a.codigo_sku).localeCompare(String(b.codigo_sku))) };
   }
   if (s === 'SELECT CODIGO_SKU, NOME FROM CATALOGO_PRECOS') {
