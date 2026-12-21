@@ -468,6 +468,9 @@ END $$;
 -- (mesma forma de "precos", só que antes dos impostos) - usado só pro
 -- orçamento mostrar o "Total S/ Impostos" pequeno acima do Total normal.
 ALTER TABLE catalogo_precos ADD COLUMN IF NOT EXISTS precos_sem_imposto JSONB;
+-- ICMS-ST que o comprador recolhe em guia na entrada (item sem ST retido; {"PR": 0.3228}),
+-- da coluna "% ST INFORMATIVO" da Lista de Preços (12/2026)
+ALTER TABLE catalogo_precos ADD COLUMN IF NOT EXISTS st_guia JSONB;
 
 -- Rascunho de levantamento em andamento (ainda não salvo de verdade), um por
 -- usuário - reforço do que já fica no localStorage do aparelho: sobrevive a
