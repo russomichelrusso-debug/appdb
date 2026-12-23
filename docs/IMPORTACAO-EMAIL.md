@@ -49,6 +49,8 @@ No Gmail, cada e-mail tratado ganha um marcador:
 - **Cortag/Importado** — entrou no app;
 - **Cortag/Falhou** — o app recusou a planilha (formato estranho, corrompida, lista de outra
   região). Importar na mão pelo Painel. Ninguém é avisado no app.
+- Lista de Preços em **Cortag/Falhou** com motivo de CBS/IBS, vigência futura, preço que mudou demais ou ST que
+  sumiu: a planilha pode estar certa; confira e importe pelo Painel (a de vigência futura, no dia em que começa a valer).
 - **Cortag/Nao autenticado** — o e-mail diz vir da Cortag, mas o Gmail não confirmou. **Não vai
   pro app** (ver "Segurança" abaixo).
 - E-mail com mais de um anexo em que parte entrou e parte foi recusada ganha **os dois** marcadores

@@ -95,13 +95,19 @@ function converterPlanilha(buffer) {
   // (decisão do usuário). Sem a coluna, a importação segue e devolve um aviso.
   const idxStGuiaPr = colunaStInformativo(linhasRef, estadosColunas);
 
-  // TRIBUTAÇÃO: linha 3 (índice 2) = cabeçalho, dados a partir da linha 4 (índice 3).
+  // Tudo abaixo é lido por posição: confere os títulos antes (ver conferirColunas).
+  const linhasPrec = planilhaParaLinhas(wsPrec);
+  const { linhaTrib, linhaPrec } = conferirColunas(wsTrib, linhasPrec, idxStPorEstado, idxStGuiaPr);
+  const { colunaCbs, vigencia } = lerCabecalhos(wb);
+
+  // TRIBUTAÇÃO: dados a partir da linha seguinte à dos títulos.
   // Extrai só os campos que realmente precisamos de cada linha (código, nome,
   // emb, ipi, família, %ST dos 5 estados exatos) - guardar a linha inteira
   // (250 colunas) por produto era o principal consumo de memória.
   const wsTribRange = XLSX.utils.decode_range(wsTrib['!ref']);
   const tribPorCodigo = {};
-  for (let r = 3; r <= wsTribRange.e.r; r++) {
+  const foraDaFaixa = [];
+  for (let r = linhaTrib + 1; r <= wsTribRange.e.r; r++) {
     const codigoCell = wsTrib[XLSX.utils.encode_cell({ r, c: 0 })];
     if (!codigoCell || codigoCell.v == null) continue;
     const codigo = String(codigoCell.v).trim();
@@ -110,7 +116,11 @@ function converterPlanilha(buffer) {
     for (const uf of ESTADOS_EXATOS) {
       const v = cel(idxStPorEstado[uf]);
       if (typeof v === 'number') pctStPorEstado[uf] = v;
+      if (typeof v === 'number' && !(v >= 0 && v < 2)) foraDaFaixa.push(`${codigo} (ST ${uf} = ${v})`);
     }
+    // IPI em % (5,2 em vez de 0,052) ou em texto: multiplicava o preço ou virava 0 sem ninguém ver
+    const ipiCel = cel(5);
+    if (ipiCel != null && String(ipiCel).trim() !== '' && !(Number(ipiCel) >= 0 && Number(ipiCel) < 1)) foraDaFaixa.push(`${codigo} (IPI = ${ipiCel})`);
     // só quando a nota não traz ST retido no PR (as duas nunca vêm juntas na lista de 11/2026)
     let stGuia = null;
     if (idxStGuiaPr != null && !(pctStPorEstado.PR > 0)) {
@@ -123,13 +133,15 @@ function converterPlanilha(buffer) {
       familia: cel(173), pctStPorEstado, stGuia,
     };
   }
+  if (foraDaFaixa.length) {
+    throw new ErroPlanilha(`IPI ou ST com valor fora do normal em ${foraDaFaixa.length} produto(s): ${foraDaFaixa.slice(0, 5).join(', ')}. O app espera a fração (0,052 = 5,2%). Nada foi alterado.`);
+  }
   delete wb.Sheets['TRIBUTAÇÃO']; // libera a planilha bruta da memória assim que já extraímos o que precisava
 
   // PRECIFICAÇÃO: mesma ideia - só os preços por canal/região + flag de preço fixo,
   // não a linha inteira (que tem ~23 colunas, bem menos pesada, mas mantém o padrão).
-  const linhasPrec = planilhaParaLinhas(wsPrec);
   const precPorCodigo = {};
-  for (let i = 3; i < linhasPrec.length; i++) {
+  for (let i = linhaPrec + 1; i < linhasPrec.length; i++) {
     const row = linhasPrec[i];
     if (!row || row[0] == null) continue;
     precPorCodigo[String(row[0]).trim()] = row;
@@ -192,6 +204,8 @@ function converterPlanilha(buffer) {
   }
 
   produtos.semStInformativo = idxStGuiaPr == null;
+  produtos.colunaCbs = colunaCbs;
+  produtos.vigencia = vigencia;
   return produtos;
 }
 
@@ -207,6 +221,139 @@ function colunaStInformativo(linhasRef, estadosColunas) {
     return typeof col === 'number' && col >= 1 ? col - 1 : null;
   }
   return null;
+}
+
+// Trava da tabela de 01/2027 (12/2026): o conversor lê IPI, família, preços e %ST por posição, e uma
+// coluna nova no meio (a da CBS) deslocaria tudo e publicaria preço errado pra equipe inteira. Confere
+// o título de cada coluna usada e recusa a planilha dizendo qual mudou. Devolve a linha dos títulos das
+// duas abas.
+const semEspaco = (v) => normTitulo(v).replace(/ /g, '');
+const REGIOES_PRECIFICACAO = ['SP', 'SUL/SUD', 'NO/NE/CE'];
+function conferirColunas(wsTrib, linhasPrec, idxStPorEstado, idxStGuiaPr) {
+  const linhasTrib = [];
+  const ultimaCol = XLSX.utils.decode_range(wsTrib['!ref']).e.c;
+  for (let r = 0; r < 8; r++) {
+    linhasTrib.push(Array.from({ length: ultimaCol + 1 }, (_, c) => { const x = wsTrib[XLSX.utils.encode_cell({ r, c })]; return x ? x.v : null; }));
+  }
+  const acharTitulos = (linhas, aba) => {
+    const i = linhas.slice(0, 8).findIndex(l => /^COD(IGO)?\.?$/.test(semEspaco(l && l[0])));
+    if (i < 1) throw new ErroPlanilha(`Não encontrei a linha de títulos ("Cód.") na aba ${aba}. A planilha pode ter mudado de formato.`);
+    return i;
+  };
+  const linhaTrib = acharTitulos(linhasTrib, 'TRIBUTAÇÃO');
+  const linhaPrec = acharTitulos(linhasPrec, 'PRECIFICAÇÃO');
+  const erros = [];
+  const conferir = (aba, titulos, c, ok, esperado) => {
+    if (!ok(semEspaco(titulos[c]))) {
+      erros.push(`${aba}, coluna ${XLSX.utils.encode_col(c)}: esperava "${esperado}" e veio "${titulos[c] == null ? '' : String(titulos[c]).slice(0, 40)}"`);
+    }
+  };
+
+  const tTrib = linhasTrib[linhaTrib];
+  const conferirTrib = (c, ok, esperado) => conferir('TRIBUTAÇÃO', tTrib, c, ok, esperado);
+  conferirTrib(1, t => t.startsWith('DESCRICAO'), 'Descrição');
+  conferirTrib(2, t => t.startsWith('EMB'), 'Emb.Padrão');
+  conferirTrib(4, t => t.includes('NCM'), 'Classif NCM');
+  conferirTrib(5, t => t === 'IPI', 'IPI');
+  conferirTrib(173, t => t.startsWith('FAMILIA'), 'FAMÍLIA COMERCIAL');
+  // os blocos de imposto repetem as UFs: além da UF, o título do bloco (linha de cima) tem de ser "%ST"
+  const blocos = linhasTrib[linhaTrib - 1];
+  for (const uf of ESTADOS_EXATOS) {
+    const c = idxStPorEstado[uf];
+    conferirTrib(c, t => t === uf, uf);
+    let b = c;
+    while (b > 0 && !semEspaco(blocos[b])) b--;
+    if (semEspaco(blocos[b]) !== '%ST') erros.push(`TRIBUTAÇÃO: a coluna do ST de ${uf} não está no bloco "%ST"`);
+  }
+  if (idxStGuiaPr != null) conferirTrib(idxStGuiaPr, t => /^%?(ST)?PR$/.test(t), '%ST PR');
+
+  const tPrec = linhasPrec[linhaPrec];
+  CANAIS.forEach((canal, ci) => REGIOES_PRECIFICACAO.forEach((regiao, ri) => {
+    const c = colPrecificacao(ci, ri);
+    conferir('PRECIFICAÇÃO', linhasPrec[linhaPrec - 1] || [], c, t => t === canal, canal);
+    conferir('PRECIFICAÇÃO', tPrec, c, t => t === regiao, regiao);
+  }));
+  conferir('PRECIFICAÇÃO', tPrec, 20, t => t === 'PRECOFIXO', 'PREÇO FIXO');
+  conferir('PRECIFICAÇÃO', tPrec, 21, t => t.includes('CORTADORES'), 'NOVA PRECIFICAÇÃO CORTADORES');
+
+  if (erros.length) {
+    throw new ErroPlanilha('As colunas da Lista de Preços mudaram de lugar ou de nome, e importar assim publicaria preço errado. '
+      + erros.slice(0, 3).join('; ') + (erros.length > 3 ? ` (e mais ${erros.length - 3})` : '') + '. Nada foi alterado.');
+  }
+
+  return { linhaTrib, linhaPrec };
+}
+
+// Olha o alto de todas as abas (célula por célula: a TABELA DE PREÇOS tem 1 milhão de linhas no !ref):
+// 1ª menção a CBS/IBS, em título ou nome de aba (o app ainda não calcula; a alíquota é igual pra todo
+// produto e pode vir só na aba de consulta), e a data de "Vigênte a partir de:" (AAAA-MM-DD).
+const LINHAS_CABECALHO = 15;
+function lerCabecalhos(wb) {
+  const falaDeCbs = (v) => /(^|[^A-Z])(CBS|IBS)([^A-Z]|$)/.test(normTitulo(v));
+  let colunaCbs = wb.SheetNames.find(falaDeCbs) || null;
+  let vigencia = null;
+  for (const nome of wb.SheetNames) {
+    const ws = wb.Sheets[nome];
+    if (!ws || !ws['!ref']) continue;
+    const { e } = XLSX.utils.decode_range(ws['!ref']);
+    const cel = (r, c) => { const x = ws[XLSX.utils.encode_cell({ r, c })]; return x ? x.v : null; };
+    for (let r = 0; r <= Math.min(e.r, LINHAS_CABECALHO - 1); r++) {
+      for (let c = 0; c <= Math.min(e.c, 300); c++) {
+        const v = cel(r, c);
+        if (typeof v !== 'string') continue;
+        if (!colunaCbs && falaDeCbs(v)) colunaCbs = v.trim().slice(0, 40);
+        if (!vigencia && /^VIG\S* A PARTIR/.test(normTitulo(v))) vigencia = diaDaCelula(cel(r, c + 1));
+      }
+    }
+  }
+  return { colunaCbs, vigencia };
+}
+function diaDaCelula(v) {
+  const dois = (n) => String(n).padStart(2, '0');
+  if (typeof v === 'number') {
+    const d = XLSX.SSF.parse_date_code(v);
+    return d ? `${d.y}-${dois(d.m)}-${dois(d.d)}` : null;
+  }
+  const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(v || ''));
+  return m ? `${m[3]}-${dois(m[2])}-${dois(m[1])}` : null;
+}
+const hojeBrasilia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+
+// Quantos produtos tiveram o preço sem imposto (Varejo, uma UF por região) mudado em mais de 30%
+// contra o catálogo de agora - coluna certa com valor errado passa pela conferência dos títulos - e em
+// que estados o ICMS-ST retido sumiu de mais da metade dos produtos (bloco vazio ou sem valor calculado).
+const VARIACAO_MAXIMA = 0.3;
+const FRACAO_MAXIMA_VARIADOS = 0.1;
+async function precosQueVariaramDemais(client, produtos) {
+  const novos = new Map(produtos.map(p => [p.codigo_sku, p.precos_sem_imposto.VAREJO]));
+  const { rows } = await client.query(
+    `/* catalogo-precos:conferir-variacao */
+     SELECT codigo_sku, precos_sem_imposto->'VAREJO'->'SP' AS "SP", precos_sem_imposto->'VAREJO'->'PR' AS "PR",
+            precos_sem_imposto->'VAREJO'->'BA' AS "BA",
+            ipi, precos_sem_imposto->'VAREJO'->'MG' AS sul_sem, precos->'VAREJO' AS com
+     FROM catalogo_precos`);
+  const temSt = (com, sem, ipi) => Number(com) > Number(sem) * (1 + (Number(ipi) || 0)) * 1.005;
+  const novosPorCodigo = new Map(produtos.map(p => [p.codigo_sku, p]));
+  const st = Object.fromEntries([...ESTADOS_EXATOS].map(uf => [uf, { antes: 0, agora: 0 }]));
+  let comparados = 0;
+  const variados = [];
+  for (const r of rows) {
+    const novo = novos.get(r.codigo_sku);
+    const ufs = ['SP', 'PR', 'BA'].filter(uf => Number(r[uf]) > 0);
+    if (!novo || !ufs.length) continue;
+    comparados++;
+    if (r.com && Number(r.sul_sem) > 0) {
+      const p = novosPorCodigo.get(r.codigo_sku); // MG vale pelos 5: a região SUL/SUD tem o mesmo preço líquido
+      for (const uf of ESTADOS_EXATOS) {
+        if (!temSt(r.com[uf], r.sul_sem, r.ipi)) continue;
+        st[uf].antes++;
+        if (temSt(p.precos.VAREJO[uf], p.precos_sem_imposto.VAREJO[uf], p.ipi)) st[uf].agora++;
+      }
+    }
+    if (ufs.some(uf => !(Math.abs((Number(novo[uf]) || 0) / Number(r[uf]) - 1) <= VARIACAO_MAXIMA))) variados.push(r.codigo_sku);
+  }
+  const semSt = Object.keys(st).filter(uf => st[uf].antes >= 20 && st[uf].agora < st[uf].antes / 2);
+  return { comparados, variados, semSt, demais: comparados > 0 && variados.length / comparados > FRACAO_MAXIMA_VARIADOS };
 }
 
 // Importa a planilha inteira (base64) e substitui o catálogo completo no
@@ -232,6 +379,9 @@ router.post('/importar', async (req, res) => {
 // (422) a planilha que tiraria do catálogo mais que essa fração dos códigos que
 // ele tem hoje - uma lista cortada/errada publicada sem ninguém olhar esvaziava
 // o catálogo de todos os aparelhos. A importação manual pelo Painel não tem trava.
+// O mesmo vale pra lista com CBS/IBS (o app ainda não soma), com vigência futura e com
+// preço que variou demais ou ST que sumiu: o e-mail recusa, o Painel importa e avisa.
+// Coluna fora do lugar e IPI/ST fora da faixa são recusados nos dois.
 async function importarCatalogoPrecos(buffer, usuario, opcoes = {}) {
   if (buffer.length > TAMANHO_MAX_PLANILHA_BYTES) return { status: 413, json: { erro: 'Arquivo muito grande. O limite é 10MB.' } };
   let produtos;
@@ -257,6 +407,20 @@ async function importarCatalogoPrecos(buffer, usuario, opcoes = {}) {
     } };
   }
 
+  const automatica = opcoes.maxFracaoRemovida != null;
+  const avisos = [];
+  if (produtos.colunaCbs) {
+    const msg = `A planilha tem coluna de CBS/IBS ("${produtos.colunaCbs}"), que o app ainda não soma no preço.`;
+    if (automatica) return { status: 422, json: { erro: msg + ' Não foi importada - para publicar mesmo assim, importe pelo Painel.' } };
+    avisos.push(msg);
+  }
+  // o preço vale na hora em todos os aparelhos: tabela de janeiro que chega em dezembro não pode entrar sozinha
+  if (produtos.vigencia && produtos.vigencia > hojeBrasilia()) {
+    const msg = `A Lista de Preços só vale a partir de ${produtos.vigencia.split('-').reverse().join('/')}.`;
+    if (automatica) return { status: 422, json: { erro: msg + ' Não foi importada - importe pelo Painel nesse dia.' } };
+    avisos.push(msg + ' Os preços novos já estão valendo no app.');
+  }
+
   let client;
   try {
     client = await pool.connect();
@@ -278,6 +442,18 @@ async function importarCatalogoPrecos(buffer, usuario, opcoes = {}) {
           produtosQueSairiam: sairiam, produtosNoCatalogo: total,
         } };
       }
+    }
+    const variacao = await precosQueVariaramDemais(client, produtos);
+    if (variacao.demais || variacao.semSt.length) {
+      const partes = [];
+      if (variacao.demais) partes.push(`O preço sem imposto de ${variacao.variados.length} de ${variacao.comparados} produtos mudou mais de ${VARIACAO_MAXIMA * 100}% (ex.: ${variacao.variados.slice(0, 5).join(', ')}).`);
+      if (variacao.semSt.length) partes.push(`O ICMS-ST retido sumiu de mais da metade dos produtos em ${variacao.semSt.join(', ')}.`);
+      const msg = partes.join(' ');
+      if (automatica) {
+        await client.query('ROLLBACK');
+        return { status: 422, json: { erro: msg + ' Não foi importada - confira o arquivo e, se estiver certo, importe pelo Painel.' } };
+      }
+      avisos.push(msg + ' Confira os preços.');
     }
     await client.query(
       `INSERT INTO catalogo_precos (codigo_sku, nome, emb, ncm, ipi, familia, preco_fixo, canais_fx, precos, precos_sem_imposto, atualizado_em, st_guia)
@@ -339,10 +515,11 @@ async function importarCatalogoPrecos(buffer, usuario, opcoes = {}) {
     const json = { ok: true, produtosImportados: produtos.length, produtosRemovidos: removidos.rowCount, produtosNovos: produtosCriados.rowCount || 0,
       produtosComStGuia: produtos.filter(p => p.st_guia).length };
     if (produtos.semStInformativo) {
-      json.aviso = 'A planilha não tem a coluna "% ST INFORMATIVO" do PR (aba Referência Estados): o ICMS-ST em guia dos itens sem ST retido não vai aparecer nos preços do PR.';
+      avisos.push('A planilha não tem a coluna "% ST INFORMATIVO" do PR (aba Referência Estados): o ICMS-ST em guia dos itens sem ST retido não vai aparecer nos preços do PR.');
     } else if (json.produtosComStGuia === 0) {
-      json.aviso = 'A coluna "% ST INFORMATIVO" do PR veio sem nenhum % (aba TRIBUTAÇÃO): nenhum preço do PR vai mostrar ICMS-ST em guia.';
+      avisos.push('A coluna "% ST INFORMATIVO" do PR veio sem nenhum % (aba TRIBUTAÇÃO): nenhum preço do PR vai mostrar ICMS-ST em guia.');
     }
+    if (avisos.length) json.aviso = avisos.join(' ');
     return { status: 200, json };
   } catch (e) {
     if (client) {

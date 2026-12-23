@@ -3524,10 +3524,22 @@ async function main() {
     ['60863', 'DISCO', 0, 5, 10, dia(2026, 10, 20), -5],
     ['61362', 'CORTADOR', 3, 0, 0, 'Sem Previsão', 3]] });
   const ufsExatas = ['MG', 'RJ', 'PR', 'SC', 'RS'];
+  // linhas de título da LISTA PADRÃO (posições da planilha real de 18/11/2026); st0 = 1ª coluna do bloco %ST
+  const titulosTrib = (st0 = 10) => {
+    const blocos = Array(174).fill(null), tit = Array(174).fill(null);
+    blocos[st0] = '%ST';
+    Object.assign(tit, { 0: 'Cód.', 1: 'Descrição', 2: 'Emb.Padrão', 3: 'Fabr.', 4: 'Classif NCM', 5: 'IPI', 173: 'FAMÍLIA COMERCIAL' });
+    ufsExatas.forEach((uf, i) => { tit[st0 + i] = uf; });
+    tit[15] = '%ST PR';
+    return [[], blocos, tit];
+  };
+  const titulosPrec = () => [[],
+    [null, null, ...['VAREJO', 'ATACADO', 'E-COMMERCE', 'MODERNO', 'CONSTRUTORA', 'INSTITUCIONAL'].flatMap(c => [c, c, c])],
+    ['Cód.', 'Descrição', ...Array.from({ length: 6 }, () => ['SP', 'SUL/SUD', 'NO/NE/CE']).flat(), 'PREÇO FIXO', 'NOVA PRECIFICAÇÃO CORTADORES']];
   const xlsPrecos = planilha({
     'Referência Estados': [[], [], [], ...ufsExatas.map((uf, i) => [uf, null, null, null, null, null, null, 11 + i])],
-    'TRIBUTAÇÃO': [[], [], [], ['60863', 'DISCO DE CORTE', 10, null, '68042211', 0.05, null, null, null, null, 0.1, 0.1, 0.2, 0.1, 0.1]],
-    'PRECIFICAÇÃO': [[], [], [], ['60863', null, ...Array.from({ length: 18 }, (_, i) => 10 + i)]],
+    'TRIBUTAÇÃO': [...titulosTrib(), ['60863', 'DISCO DE CORTE', 10, null, '68042211', 0.05, null, null, null, null, 0.1, 0.1, 0.2, 0.1, 0.1]],
+    'PRECIFICAÇÃO': [...titulosPrec(), ['60863', null, ...Array.from({ length: 18 }, (_, i) => 10 + i)]],
   });
   const xlsQualquer = planilha({ Plan1: [['Nome', 'Telefone'], ['Fulano', '123']] });
   {
@@ -3604,8 +3616,8 @@ async function main() {
     // importação manual pelo Painel continua sem trava.
     const listaPrecos = (codigos, base) => planilha({
       'Referência Estados': [[], [], [], ...ufsExatas.map((uf, i) => [uf, null, null, null, null, null, null, 11 + i])],
-      'TRIBUTAÇÃO': [[], [], [], ...codigos.map(c => [c, 'PRODUTO ' + c, 10, null, '68042211', 0.05, null, null, null, null, 0.1, 0.1, 0.2, 0.1, 0.1])],
-      'PRECIFICAÇÃO': [[], [], [], ...codigos.map(c => [c, null, ...Array.from({ length: 18 }, (_, i) => base + i)])],
+      'TRIBUTAÇÃO': [...titulosTrib(), ...codigos.map(c => [c, 'PRODUTO ' + c, 10, null, '68042211', 0.05, null, null, null, null, 0.1, 0.1, 0.2, 0.1, 0.1])],
+      'PRECIFICAÇÃO': [...titulosPrec(), ...codigos.map(c => [c, null, ...Array.from({ length: 18 }, (_, i) => base + i)])],
     });
     const nomeLista = '03.10.2026 - LISTA PADRÃO 2026 - SUL SUDESTE Por Canal_REV 5.xlsx';
     const linhaCat = (c) => ({ codigo_sku: c, nome: 'X', emb: 1, ipi: 0, familia: null, preco_fixo: false, canais_fx: [], precos: {}, precos_sem_imposto: {} });
@@ -3653,8 +3665,8 @@ async function main() {
       const trib = (c, stPr, info) => { const r = [c, 'PRODUTO ' + c, 10, null, '82055900', 0.05, null, null, null, null, 0.1, 0.1, stPr, 0.1, 0.1, info]; return r; };
       const xls = planilha({
         'Referência Estados': ref,
-        'TRIBUTAÇÃO': [[], [], [], trib('GUIA01', null, 0.322773), trib('RETIDO01', 0.2, 0.1), trib('NADA01', null, null)],
-        'PRECIFICAÇÃO': [[], [], [], ...['GUIA01', 'RETIDO01', 'NADA01'].map(c => [c, null, ...Array.from({ length: 18 }, (_, i) => 50 + i)])],
+        'TRIBUTAÇÃO': [...titulosTrib(), trib('GUIA01', null, 0.322773), trib('RETIDO01', 0.2, 0.1), trib('NADA01', null, null)],
+        'PRECIFICAÇÃO': [...titulosPrec(), ...['GUIA01', 'RETIDO01', 'NADA01'].map(c => [c, null, ...Array.from({ length: 18 }, (_, i) => 50 + i)])],
       });
       const r = await req('POST', '/api/catalogo-precos/importar', { arquivoBase64: xls.toString('base64') });
       const cat = (c) => mockDb.__getCatalogoPrecos().find(x => x.codigo_sku === c);
@@ -3666,6 +3678,79 @@ async function main() {
       const gp = (g.body.produtos || []).find(x => x.codigo_sku === 'GUIA01');
       assert(g.status === 200 && gp && gp.st_guia && gp.st_guia.PR === 0.322773, `GET /api/catalogo-precos manda o st_guia: ${JSON.stringify(gp && gp.st_guia)}`);
       res = await req('POST', '/api/catalogo-precos/importar', { arquivoBase64: listaPrecos(['CAT05'], 40).toString('base64') });
+    }
+    {
+      // Trava da tabela de 01/2027: coluna fora do lugar é recusada nos dois caminhos; CBS/IBS e preço
+      // que variou demais são recusados pelo e-mail e só avisados no Painel
+      const lista = (mexer, base = 40) => {
+        const abas = {
+          'Referência Estados': [[], [], [], ...ufsExatas.map((uf, i) => [uf, null, null, null, null, null, null, 11 + i])],
+          'TRIBUTAÇÃO': [...titulosTrib(), ['CAT05', 'PRODUTO CAT05', 10, null, '68042211', 0.05, null, null, null, null, 0.1, 0.1, 0.2, 0.1, 0.1]],
+          'PRECIFICAÇÃO': [...titulosPrec(), ['CAT05', null, ...Array.from({ length: 18 }, (_, i) => base + i)]],
+        };
+        if (mexer) mexer(abas);
+        return planilha(abas);
+      };
+      const painel = (xls) => req('POST', '/api/catalogo-precos/importar', { arquivoBase64: xls.toString('base64') });
+      const email = (xls) => enviarArquivo(nomeLista, xls, CHAVE_EMAIL, { remetente: 'vendas@cortag.com' });
+      const foto = () => JSON.stringify(mockDb.__getCatalogoPrecos());
+      const inserir = (aba, c, titulo) => (abas) => abas[aba].forEach(l => { if (l.length > c) l.splice(c, 0, l[0] === 'Cód.' ? titulo : null); });
+      const antesTrava = foto();
+      const casos = [
+        ['coluna nova antes do IPI', inserir('TRIBUTAÇÃO', 5, 'CBS'), /coluna F: esperava "IPI" e veio "CBS"/],
+        ['coluna nova no meio dos preços', inserir('PRECIFICAÇÃO', 4, 'CBS'), /PRECIFICAÇÃO, coluna E: esperava "NO\/NE\/CE"/],
+        ['regiões trocadas', (a) => { a['PRECIFICAÇÃO'][2][2] = 'SUL/SUD'; a['PRECIFICAÇÃO'][2][3] = 'SP'; }, /coluna C: esperava "SP"/],
+        ['ST apontando pra outro bloco', (a) => { a['TRIBUTAÇÃO'][1][10] = '% ICMS INTERNO DESTINO'; }, /não está no bloco "%ST"/],
+        ['IPI em % e não em fração', (a) => { a['TRIBUTAÇÃO'][3][5] = 5.2; }, /fora do normal.*IPI = 5.2/],
+        ['IPI em texto', (a) => { a['TRIBUTAÇÃO'][3][5] = '5,2%'; }, /fora do normal/],
+        ['sem a linha de títulos', (a) => { a['TRIBUTAÇÃO'][2] = []; }, /linha de títulos/],
+      ];
+      for (const [nome, mexer, re] of casos) {
+        const a = await painel(lista(mexer)), b = await email(lista(mexer));
+        assert(a.status === 400 && re.test(a.body.erro) && b.status === 422 && re.test(b.body.erro) && foto() === antesTrava,
+          `Lista de Preços com ${nome} é recusada no Painel e no e-mail: ${a.status} ${a.body.erro} | ${b.status}`);
+      }
+      const comCbs = (a) => { a['TRIBUTAÇÃO'][2][174] = 'Alíquota CBS'; };
+      let e = await email(lista(comCbs));
+      assert(e.status === 422 && /CBS\/IBS/.test(e.body.erro) && foto() === antesTrava, `Lista com CBS pelo e-mail é recusada: ${JSON.stringify(e.body)}`);
+      let pn = await painel(lista(comCbs));
+      assert(pn.status === 200 && /CBS\/IBS/.test(pn.body.aviso), `Lista com CBS pelo Painel importa e avisa: ${JSON.stringify(pn.body)}`);
+      for (const [nome, mexer] of [['na aba de consulta', (a) => { a['TABELA DE PREÇOS'] = [[], [null, 'CBS_IBS 10,5%']]; }], ['no nome da aba', (a) => { a['CBS 2027'] = [['x']]; }]]) {
+        e = await email(lista(mexer));
+        assert(e.status === 422 && /CBS\/IBS/.test(e.body.erro), `Lista com CBS ${nome} pelo e-mail é recusada: ${JSON.stringify(e.body)}`);
+      }
+      // vigência: serial do Excel (46296 = 01/10/2026) já passou; futura só entra pelo Painel, com aviso
+      const vigente = (v) => (a) => { a['TABELA DE PREÇOS'] = [[], [null, 'Vigênte a partir de:', v]]; };
+      e = await email(lista(vigente('01/01/2099')));
+      pn = await painel(lista(vigente(72686)));
+      assert(e.status === 422 && /a partir de 01\/01\/2099/.test(e.body.erro) && pn.status === 200 && /a partir de 01\/01\/2099/.test(pn.body.aviso),
+        `Lista com vigência futura: e-mail recusa, Painel avisa: ${JSON.stringify([e.body, pn.body])}`);
+      e = await email(lista(vigente(46296)));
+      assert(e.status === 200, `Lista com vigência já iniciada passa pelo e-mail: ${JSON.stringify(e.body)}`);
+      {
+        // ST que some de um estado muda menos de 30% no preço: tem conferência própria
+        const cods = Array.from({ length: 20 }, (_, i) => 'STX' + i);
+        const comSt = (st) => lista((a) => {
+          cods.forEach(c => {
+            a['TRIBUTAÇÃO'].push([c, 'P ' + c, 10, null, '68042211', 0.05, null, null, null, null, st, 0.1, 0.2, 0.1, 0.1]);
+            a['PRECIFICAÇÃO'].push([c, null, ...Array.from({ length: 18 }, (_, i) => 40 + i)]);
+          });
+        });
+        await painel(comSt(0.1));
+        e = await email(comSt(null));
+        assert(e.status === 422 && /ICMS-ST retido sumiu.* em MG\./.test(e.body.erro), `ST que sumiu de um estado pelo e-mail é recusado: ${JSON.stringify(e.body)}`);
+        e = await email(comSt(0.12));
+        assert(e.status === 200, `ST que só mudou de % passa pelo e-mail: ${JSON.stringify(e.body)}`);
+        await painel(lista());
+      }
+      const antesVar = foto();
+      e = await email(lista(null, 80));
+      assert(e.status === 422 && /1 de 1 produtos mudou mais de 30%/.test(e.body.erro) && foto() === antesVar, `preço que dobrou pelo e-mail é recusado: ${JSON.stringify(e.body)}`);
+      e = await email(lista(null, 36));
+      assert(e.status === 200, `reajuste de 10% pelo e-mail passa: ${JSON.stringify(e.body)}`);
+      pn = await painel(lista(null, 80));
+      assert(pn.status === 200 && /mudou mais de 30%/.test(pn.body.aviso), `preço que dobrou pelo Painel importa e avisa: ${JSON.stringify(pn.body)}`);
+      res = await painel(lista());
     }
     // Painel: o cadastro de produtos guarda o que saiu do catálogo, então "total" nunca bate com o
     // catálogo; a contagem diz o tamanho do catálogo e quantos dele faltam no cadastro
