@@ -2029,6 +2029,20 @@ no `git add`, mas **o upload pelo site do GitHub passa por cima dele**.
   "Mandar a situação no WhatsApp" (comprador cadastrado; senão compartilhar/copiar). Cópia `cortagConsultaPedidos_v1` (abre sem
   internet). A lista 🧾 Pedidos mostra o selo de faturamento do pedido do app ligado ("Nº 676003 · ✓ Faturado…").
 
+- **Trava da Lista de Preços pra tabela de 01/2027** (12/2026, conversa sobre a reforma tributária): o `converterPlanilha` lê IPI, família,
+  preços e %ST **por posição**, e uma coluna nova no meio (a da CBS) deslocaria tudo; a lista que chega por e-mail é publicada sozinha. Agora
+  `conferirColunas` (`routes/catalogoPrecos.js`) confere o título de cada coluna usada (canal + região na PRECIFICAÇÃO; NCM, IPI, família e o
+  bloco "%ST" por UF na TRIBUTAÇÃO) e recusa a planilha dizendo qual mudou, **no Painel e no e-mail**. Só no e-mail também são recusadas
+  a lista que fala de **CBS/IBS** no alto de qualquer aba (o app ainda não soma), a com **"Vigênte a partir de" no futuro** (o preço vale
+  na hora em todos os aparelhos), a que muda em mais de 30% o preço sem imposto de mais de 10% dos produtos (Varejo SP/PR/BA) e a em
+  que o ST retido some de mais da metade dos produtos de um estado; IPI/ST fora da faixa (5,2 em vez de 0,052) é recusado nos dois; o Painel importa e avisa (mesma regra dos 5% de códigos removidos). Conferido com a lista real de 18/11/2026: 1.817
+  produtos, preços iguais aos de produção.
+  **Contexto (12/2026, ainda por fazer):** de 01/01/2027 em diante a nota ganha CBS 10,4% + IBS 0,1% por fora e o IPI zera em quase tudo
+  (pela lista **preliminar** da Receita, dos 1.351 produtos com IPI só 9 mantêm: fitas 62757-62760 e 62745-62747, carregadores 62958 e
+  63202). A Cortag vai mandar a tabela nova; quando chegar: ler a CBS/IBS, mostrar separado no orçamento, PDF e Apresentação e tirar a
+  recusa do e-mail. O código da Receita no GitHub (`ReceitaFederal/calculadora-rtc-*`, Java) serve só de referência. Pendente também:
+  **CNPJ com letras** (emitido desde 07/2026), que o app hoje quebra ao tirar tudo que não é dígito (nenhum cliente tem em 12/2026).
+
 ## O que já tentamos e não deu certo
 
 - **Simplificar o PDF do orçamento removendo o detalhe de IPI/ST** (colunas e linhas de imposto

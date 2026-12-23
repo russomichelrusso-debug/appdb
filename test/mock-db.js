@@ -539,6 +539,9 @@ async function query(sql, params = []) {
     delete configuracoes[params[0]];
     return { rows: [], rowCount: 1 };
   }
+  if (s.includes('/* CATALOGO-PRECOS:CONFERIR-VARIACAO */')) {
+    return { rows: catalogoPrecos.map(p => { const v = (p.precos_sem_imposto || {}).VAREJO || {}; return { codigo_sku: p.codigo_sku, SP: v.SP ?? null, PR: v.PR ?? null, BA: v.BA ?? null, ipi: p.ipi, sul_sem: v.MG ?? null, com: (p.precos || {}).VAREJO ?? null }; }) };
+  }
   if (s.includes('/* CATALOGO-PRECOS:CONFERIR-REMOCAO */')) {
     return { rows: [{ total: catalogoPrecos.length, sairiam: catalogoPrecos.filter(p => !params[0].includes(p.codigo_sku)).length }] };
   }
