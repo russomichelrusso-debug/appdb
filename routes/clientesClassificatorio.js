@@ -9,6 +9,7 @@ const { avisarImportacao, quantos } = require('./lib/novidades');
 const { clientesDeOutroVendedor, clientesInativosNoSalesforce } = require('./lib/contasSalesforce');
 const { planejarObjetivosGerente, chavesDoStatus } = require('./lib/objetivosGerente');
 const { lerComCache } = require('./lib/cacheTabela');
+const { limparDocumento, sqlDocumentoLimpo } = require('./lib/documento');
 
 router.param('id', validarIdInteiro);
 
@@ -72,9 +73,6 @@ function hojeBrasil() {
 
 const DIAS_SEM_COMPRAR_ALERTA = 60; // mesmo limiar já usado na "carteira antiga"
 
-function normalizarDoc(v) {
-  return String(v || '').replace(/\D/g, '');
-}
 function numeroOuNull(v) {
   if (v == null || v === '') return null;
   const n = Number(v);
@@ -1036,11 +1034,11 @@ async function importarClassificatorioErp(body) {
     // (pelo código e pelo CNPJ) vai na rodada seguinte, comparando com o que a
     // 1ª gravou - como no laço antigo.
     const codigosEntrada = [...new Set(itens.map(it => (it.codigoOficial != null ? String(it.codigoOficial) : null)).filter(Boolean))];
-    const docsEntrada = [...new Set(itens.map(it => (it.cnpj ? normalizarDoc(it.cnpj) : null)).filter(Boolean))];
+    const docsEntrada = [...new Set(itens.map(it => (it.cnpj ? limparDocumento(it.cnpj) : null)).filter(Boolean))];
     const carga = await client.query(
       `/* classificatorio:clientes */
-       SELECT id, codigo_oficial, regexp_replace(documento, '\\D', '', 'g') AS doc FROM clientes
-       WHERE codigo_oficial = ANY($1::text[]) OR regexp_replace(documento, '\\D', '', 'g') = ANY($2::text[])
+       SELECT id, codigo_oficial, ${sqlDocumentoLimpo('documento')} AS doc FROM clientes
+       WHERE codigo_oficial = ANY($1::text[]) OR ${sqlDocumentoLimpo('documento')} = ANY($2::text[])
        ORDER BY id`,
       [codigosEntrada, docsEntrada]
     );
@@ -1055,7 +1053,7 @@ async function importarClassificatorioErp(body) {
     const vezes = new Map();
     for (const it of itens) {
       const codigoOficial = it.codigoOficial != null ? String(it.codigoOficial) : null;
-      const documento = it.cnpj ? normalizarDoc(it.cnpj) : null;
+      const documento = it.cnpj ? limparDocumento(it.cnpj) : null;
       if (!codigoOficial && !documento) { naoEncontrados++; continue; }
       let cliente = (codigoOficial && porCodigo.get(codigoOficial)) || null;
       if (!cliente && documento) cliente = porDoc.get(documento) || null;

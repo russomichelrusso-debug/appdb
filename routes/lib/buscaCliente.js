@@ -10,6 +10,12 @@
 // número (o "contém" com texto vazio é sempre verdadeiro).
 
 // <motor-busca-cliente>
+// CNPJ/CPF sem pontuação. Desde 07/2026 o CNPJ pode ter letras nas 12 primeiras posições (os 2
+// verificadores são números): com a forma de CNPJ as letras ficam, em maiúsculas; senão, só os números.
+function limparDocumento(v) {
+  const t = String(v == null ? '' : v).replace(/[^0-9A-Za-z]/g, '').toUpperCase().replace(/^(CNPJ|CPF)+/, '');
+  return /^[0-9A-Z]{12}\d{2}$/.test(t) ? t : String(v == null ? '' : v).replace(/\D/g, '');
+}
 // Cliente: { nome, documento, codigo_oficial, nome_fantasia, municipio }.
 // Sem acento, minúsculo, pontuação vira espaço ("MATS. P/ CONSTR." = "mats p constr").
 function textoBuscaCliente(s) {
@@ -86,11 +92,20 @@ function pontuarClienteBusca(c, busca) {
   if (!q) return null;
   const digitos = String(busca).replace(/\D/g, '');
   const cod = textoBuscaCliente(c.codigo_oficial);
-  const doc = String(c.documento || '').replace(/\D/g, '');
+  const doc = limparDocumento(c.documento);
   if (/^[\d\s.\-/]+$/.test(String(busca).trim()) && digitos.length >= 2) {
     if (cod === digitos || doc === digitos) return 0;
     if (cod.startsWith(digitos) || (digitos.length >= 3 && doc.startsWith(digitos))) return 1;
     if (digitos.length >= 4 && doc.includes(digitos)) return 2;
+  }
+  // CNPJ com letras: o que foi digitado, sem pontuação ("12.abc.345" = "12ABC345")
+  if (/[A-Z]/.test(doc) && /\d/.test(busca)) {
+    const alfa = String(busca).replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+    if (alfa.length >= 4 && /[A-Z]/.test(alfa)) {
+      if (doc === alfa) return 0;
+      if (doc.startsWith(alfa)) return 1;
+      if (doc.includes(alfa)) return 2;
+    }
   }
   const nome = textoBuscaCliente(c.nome);
   const fantasia = textoBuscaCliente(c.nome_fantasia);
@@ -140,4 +155,4 @@ function ordenarClientesPorBusca(clientes, busca, limite) {
 }
 // </motor-busca-cliente>
 
-module.exports = { textoBuscaCliente, pontuarClienteBusca, ordenarClientesPorBusca };
+module.exports = { limparDocumento, textoBuscaCliente, pontuarClienteBusca, ordenarClientesPorBusca };

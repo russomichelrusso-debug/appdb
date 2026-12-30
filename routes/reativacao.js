@@ -20,6 +20,7 @@ const express = require('express');
 const router = express.Router();
 const { pool, registrarImportacao } = require('../db');
 const { limparNomeCliente } = require('../clientMatcher');
+const { limparDocumento, sqlDocumentoLimpo } = require('./lib/documento');
 const { SQL_PEDIDO_APP_VALIDO, sqlDiaDoPedido } = require('./lib/comprasApp');
 const { diaISO, somarDias, diasEntre } = require('./lib/ritmoCompra');
 const { sqlFaturadoDeFato } = require('./lib/faturadoDeFato');
@@ -57,7 +58,6 @@ function faixaDosMeses(meses) {
 }
 const RE_DIA = /^\d{4}-\d{2}-\d{2}$/;
 const RE_MES = /^\d{4}-\d{2}$/;
-const soDigitos = (s) => String(s || '').replace(/\D/g, '');
 
 // Só admin (mesma regra da planilha Classificatório): troca a foto de todo
 // mundo e dá código do ERP a cliente achado pelo CNPJ. A importação por e-mail
@@ -120,7 +120,7 @@ async function importarClientesSemCompra(dados, usuario) {
     // código; quem cria cadastro é o relatório oficial. Em 10/2026 todos os 296
     // já estavam no app pelo código.
     const clientes = await pool.query(
-      `/* reativacao:clientes-import */ SELECT id, codigo_oficial, regexp_replace(coalesce(documento, ''), '\\D', '', 'g') AS doc FROM clientes`);
+      `/* reativacao:clientes-import */ SELECT id, codigo_oficial, ${sqlDocumentoLimpo("coalesce(documento, '')")} AS doc FROM clientes`);
     const porCodigo = new Map();
     const porDoc = new Map();
     for (const c of clientes.rows) {
@@ -131,7 +131,7 @@ async function importarClientesSemCompra(dados, usuario) {
     for (const v of validos) {
       const existente = porCodigo.get(v.codigo);
       if (existente) { v.clienteId = existente.id; continue; }
-      const doc = soDigitos(v.documento);
+      const doc = limparDocumento(v.documento);
       const peloDoc = doc.length >= 11 ? porDoc.get(doc) : null;
       if (peloDoc && !peloDoc.codigo_oficial) {
         await pool.query('/* reativacao:codigo-pelo-cnpj */ UPDATE clientes SET codigo_oficial = $1 WHERE id = $2 AND codigo_oficial IS NULL', [v.codigo, peloDoc.id]);

@@ -1,6 +1,7 @@
 // Simula um banco em memória, registrando toda query executada (pra eu
 // conferir se o SQL/parâmetros estão corretos) e devolvendo dados coerentes.
 const queryLog = [];
+const { limparDocumento } = require('../routes/lib/documento');
 
 let clientes = [];
 let vendedores = [];
@@ -1043,7 +1044,7 @@ async function query(sql, params = []) {
   }
   if (s.includes('/* CONTAS-SF:TRAVA */')) return { rows: [] };
   if (s.includes('/* CONTAS-SF:CLIENTES */')) {
-    return { rows: clientes.map(c => ({ id: c.id, nome: c.nome, codigo_oficial: c.codigo_oficial || null, documento: c.documento || null, doc: String(c.documento || '').replace(/\D/g, '') })) };
+    return { rows: clientes.map(c => ({ id: c.id, nome: c.nome, codigo_oficial: c.codigo_oficial || null, documento: c.documento || null, doc: limparDocumento(c.documento) })) };
   }
   if (s.includes('/* CONTAS-SF:CODIGO */')) {
     const c = clientes.find(x => String(x.id) === String(params[1]) && !x.codigo_oficial);
@@ -1059,8 +1060,8 @@ async function query(sql, params = []) {
     const [nomes, docs, codigos, tipos, descontos, dia] = params;
     const rows = [];
     nomes.forEach((nome, i) => {
-      const doc = String(docs[i] || '').replace(/\D/g, '');
-      if (clientes.some(c => c.codigo_oficial === codigos[i] || (doc && String(c.documento || '').replace(/\D/g, '') === doc))) return;
+      const doc = limparDocumento(docs[i]);
+      if (clientes.some(c => c.codigo_oficial === codigos[i] || (doc && limparDocumento(c.documento) === doc))) return;
       const id = nextId.clientes++;
       clientes.push({ id, nome, documento: docs[i], codigo_oficial: codigos[i], classificatorio_tipo: tipos[i], classificatorio_desconto: descontos[i], classificatorio_atualizado_em: tipos[i] ? dia : null });
       rows.push({ id, codigo_oficial: codigos[i] });
@@ -1114,7 +1115,7 @@ async function query(sql, params = []) {
     return { rows: [] };
   }
   if (s.includes('/* REATIVACAO:CLIENTES-IMPORT */')) {
-    return { rows: clientes.map(c => ({ id: c.id, codigo_oficial: c.codigo_oficial || null, doc: String(c.documento || '').replace(/\D/g, '') })) };
+    return { rows: clientes.map(c => ({ id: c.id, codigo_oficial: c.codigo_oficial || null, doc: limparDocumento(c.documento) })) };
   }
   if (s.includes('/* REATIVACAO:CODIGO-PELO-CNPJ */')) {
     const c = clientes.find(x => String(x.id) === String(params[1]) && !x.codigo_oficial);
@@ -1300,9 +1301,9 @@ async function query(sql, params = []) {
   }
   // routes/clientes.js POST / (B5) - compara documento normalizado (só
   // dígitos), pra "12345678000199" e "12.345.678/0001-99" baterem no mesmo cliente.
-  if (s.includes("SELECT * FROM CLIENTES WHERE REGEXP_REPLACE(DOCUMENTO")) {
-    const alvo = String(params[0] || '').replace(/\D/g, '');
-    const found = clientes.filter(c => (c.documento || '').replace(/\D/g, '') === alvo && alvo !== '');
+  if (s.includes("SELECT * FROM CLIENTES WHERE (CASE WHEN REGEXP_REPLACE(UPPER(REGEXP_REPLACE(DOCUMENTO")) {
+    const alvo = limparDocumento(params[0]);
+    const found = clientes.filter(c => limparDocumento(c.documento) === alvo && alvo !== '');
     return { rows: found };
   }
   // clientMatcher.js (acharOuCriarCliente/acharClientePorNome) - usado pela
@@ -1321,9 +1322,9 @@ async function query(sql, params = []) {
     const found = clientes.filter(c => c.codigo_oficial === params[0]);
     return { rows: found.map(c => ({ id: c.id })) };
   }
-  if (s.includes('SELECT ID FROM CLIENTES WHERE REGEXP_REPLACE(DOCUMENTO')) {
-    const doc = String(params[0] || '').replace(/\D/g, '');
-    const found = clientes.filter(c => (c.documento || '').replace(/\D/g, '') === doc && doc !== '');
+  if (s.includes('SELECT ID FROM CLIENTES WHERE (CASE WHEN REGEXP_REPLACE(UPPER(REGEXP_REPLACE(DOCUMENTO')) {
+    const doc = limparDocumento(params[0]);
+    const found = clientes.filter(c => limparDocumento(c.documento) === doc && doc !== '');
     return { rows: found.map(c => ({ id: c.id })) };
   }
   if (s.includes("REGEXP_REPLACE(UPPER(TRIM(NOME)), '\\S+', ' '")) {
@@ -1556,7 +1557,7 @@ async function query(sql, params = []) {
     return { rows: found.map(c => ({ id: c.id, codigo_oficial: c.codigo_oficial })) };
   }
   if (s.includes('ID, CODIGO_OFICIAL FROM CLIENTES WHERE REGEXP_REPLACE(DOCUMENTO')) {
-    const found = clientes.filter(c => (c.documento || '').replace(/\D/g, '') === params[0]);
+    const found = clientes.filter(c => limparDocumento(c.documento) === params[0]);
     return { rows: found.map(c => ({ id: c.id, codigo_oficial: c.codigo_oficial })) };
   }
   if (s.startsWith('UPDATE CLIENTES SET') && s.includes('CODIGO_OFICIAL = COALESCE')) {
@@ -1566,8 +1567,8 @@ async function query(sql, params = []) {
   // importação da planilha Classificatório em lote (routes/clientesClassificatorio.js)
   if (s.includes('/* CLASSIFICATORIO:CLIENTES */')) {
     const [codigos, docs] = params;
-    return { rows: clientes.filter(c => (c.codigo_oficial && codigos.includes(c.codigo_oficial)) || (c.documento && docs.includes(String(c.documento).replace(/\D/g, ''))))
-      .sort((a, b) => a.id - b.id).map(c => ({ id: c.id, codigo_oficial: c.codigo_oficial || null, doc: c.documento == null ? null : String(c.documento).replace(/\D/g, '') })) };
+    return { rows: clientes.filter(c => (c.codigo_oficial && codigos.includes(c.codigo_oficial)) || (c.documento && docs.includes(limparDocumento(c.documento))))
+      .sort((a, b) => a.id - b.id).map(c => ({ id: c.id, codigo_oficial: c.codigo_oficial || null, doc: c.documento == null ? null : limparDocumento(c.documento) })) };
   }
   if (s.includes('/* CLASSIFICATORIO:ATUALIZAR */')) {
     const [dataRelatorio, ids, codigos, matrizes, pics, vls, tipos, descontos] = params;
@@ -2013,7 +2014,7 @@ async function query(sql, params = []) {
   // progresso do preenchimento automático (routes/lib/preenchimentoCnpj.js) -
   // o mock não guarda falhas, então desistidos é sempre 0
   if (s.includes('AS DESISTIDOS')) {
-    const comCnpj = clientes.filter(c => String(c.documento || '').replace(/\D/g, '').length === 14);
+    const comCnpj = clientes.filter(c => limparDocumento(c.documento).length === 14);
     return { rows: [{
       com_cnpj: String(comCnpj.length),
       com_ficha: String(comCnpj.filter(c => clienteCnpjFicha[c.id]).length),

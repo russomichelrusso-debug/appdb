@@ -2037,11 +2037,20 @@ no `git add`, mas **o upload pelo site do GitHub passa por cima dele**.
   na hora em todos os aparelhos), a que muda em mais de 30% o preço sem imposto de mais de 10% dos produtos (Varejo SP/PR/BA) e a em
   que o ST retido some de mais da metade dos produtos de um estado; IPI/ST fora da faixa (5,2 em vez de 0,052) é recusado nos dois; o Painel importa e avisa (mesma regra dos 5% de códigos removidos). Conferido com a lista real de 18/11/2026: 1.817
   produtos, preços iguais aos de produção.
-  **Contexto (12/2026, ainda por fazer):** de 01/01/2027 em diante a nota ganha CBS 10,4% + IBS 0,1% por fora e o IPI zera em quase tudo
+  **Contexto (12/2026, ainda por fazer):** o STF homologou em 21/12/2026 o adiamento da cobrança pra **01/03/2027** (era 01/01; até 28/02 vale o
+  regime de 2026, IPI inclusive). De 01/03/2027 em diante a nota ganha CBS 10,4% + IBS 0,1% por fora e o IPI zera em quase tudo
   (pela lista **preliminar** da Receita, dos 1.351 produtos com IPI só 9 mantêm: fitas 62757-62760 e 62745-62747, carregadores 62958 e
   63202). A Cortag vai mandar a tabela nova; quando chegar: ler a CBS/IBS, mostrar separado no orçamento, PDF e Apresentação e tirar a
-  recusa do e-mail. O código da Receita no GitHub (`ReceitaFederal/calculadora-rtc-*`, Java) serve só de referência. Pendente também:
-  **CNPJ com letras** (emitido desde 07/2026), que o app hoje quebra ao tirar tudo que não é dígito (nenhum cliente tem em 12/2026).
+  recusa do e-mail. O código da Receita no GitHub (`ReceitaFederal/calculadora-rtc-*`, Java) serve só de referência. 
+- **CNPJ com letras** (12/2026; emitido desde 07/2026, `12.ABC.345/01DE-35`: 12 posições com letra ou número + 2 verificadores
+  numéricos): o app tirava tudo que não é dígito e estragava o documento. Agora CNPJ/CPF passa **sempre** por `limparDocumento`
+  (no `<motor-busca-cliente>`, igual no `index.html` e em `routes/lib/buscaCliente.js`), `formatarDocumento` e, no SQL,
+  `sqlDocumentoLimpo(coluna)` (`routes/lib/documento.js`), nunca `replace(/\D/g, '')`. Vale no cadastro, busca, importações, mesclar,
+  ficha, lista do cliente, PDF de cotação e rastreio. O dígito verificador não é conferido (como já era). Não confirmado: se o
+  radar-cnpj e a BrasilAPI respondem pra CNPJ com letras (se não, o cliente fica sem ficha).
+- **"Consultar pedido": lista à vista velha e ordem trocada** (12/2026): a importação do relatório e o e-mail à vista não chamavam
+  `esquecerTabela('pedidos_pendentes_pagamento')`; e pedido com a mesma data de implantação saía em ordem ao acaso no histórico do
+  cliente e na Entrada de Pedidos do Dashboard. `ORDER BY` por data leva sempre um desempate (`nr_pedido DESC`).
 
 ## O que já tentamos e não deu certo
 

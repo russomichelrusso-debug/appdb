@@ -562,8 +562,10 @@
     // Formata CNPJ (14 dígitos) ou CPF (11 dígitos) com a pontuação padrão.
     // Valor incompleto ou de outro tamanho volta como veio (sem travar exibição).
     function formatarDocumento(v) {
-      const d = String(v || '').replace(/\D/g, '');
-      if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+      // CNPJ pode ter letras nas 12 primeiras posições (igual ao limparDocumento do index.html)
+      const alfa = String(v || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase().replace(/^(CNPJ|CPF)+/, '');
+      const d = /^[0-9A-Z]{12}\d{2}$/.test(alfa) ? alfa : String(v || '').replace(/\D/g, '');
+      if (d.length === 14) return d.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
       if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
       return String(v || '').trim();
     }

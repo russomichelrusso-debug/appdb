@@ -151,7 +151,7 @@ router.get('/:clienteId/resumo', async (req, res) => {
     const classResult = await pool.query(
       `SELECT classificatorio FROM pedidos_oficiais_itens
        WHERE cliente_codigo_oficial = $1 AND classificatorio IS NOT NULL
-       ORDER BY data_faturamento DESC NULLS LAST LIMIT 1`,
+       ORDER BY data_faturamento DESC NULLS LAST, nr_pedido DESC, codigo_sku LIMIT 1`,
       [codigoOficial]
     );
     const { inicio, fim } = req.query;
@@ -268,7 +268,7 @@ router.get('/:clienteId', async (req, res) => {
        FROM pedidos_oficiais_itens poi
        LEFT JOIN produtos pr ON pr.codigo_sku = poi.codigo_sku
        WHERE poi.cliente_codigo_oficial = $1
-       ORDER BY poi.data_implantacao DESC NULLS LAST`,
+       ORDER BY poi.data_implantacao DESC NULLS LAST, poi.nr_pedido DESC, poi.codigo_sku, poi.nota_chave`,
       [codigoOficial]
     );
     // Reconcilia códigos promocionais (P/P1/P2 + código base) - quando o
@@ -302,7 +302,7 @@ router.get('/:clienteId', async (req, res) => {
        WHERE ppp.cliente_codigo_oficial = $1
           OR EXISTS (SELECT 1 FROM pedidos_oficiais_itens poi
                      WHERE poi.nr_pedido = ppp.nr_pedido AND poi.cliente_codigo_oficial = $1)
-       ORDER BY data_implantacao DESC NULLS LAST`,
+       ORDER BY data_implantacao DESC NULLS LAST, nr_pedido DESC`,
       [codigoOficial]
     );
     // Títulos à vista em aberto (pedido faturado, boleto não pago) - pelo
@@ -321,7 +321,7 @@ router.get('/:clienteId', async (req, res) => {
       `/* pedidos-oficiais:bloqueados */
        SELECT pb.nr_pedido, pb.motivo, pb.recebido_em FROM pedidos_bloqueados pb
        WHERE pb.cliente_codigo_oficial = $1 AND ${sqlBloqueioAtivo('pb')}
-       ORDER BY pb.recebido_em DESC`,
+       ORDER BY pb.recebido_em DESC, pb.nr_pedido DESC`,
       [codigoOficial]
     );
     // Aviso final de cancelamento do saldo (e-mail "Cancelamento saldo em
@@ -899,7 +899,7 @@ async function importarRelatorioOficial(body, usuario) {
     }
 
     await client.query('COMMIT');
-    esquecerTabela('pedidos_oficiais_itens'); esquecerTabela('titulos_avista_pendentes');
+    esquecerTabela('pedidos_oficiais_itens'); esquecerTabela('titulos_avista_pendentes'); esquecerTabela('pedidos_pendentes_pagamento');
     if (relatorioAntigo) console.log(`Pedidos oficiais: relatório de ${dataArquivo} mais antigo que o já importado (${dataMaisNova}) - só as linhas faturadas; ${carteiraIgnorada} linha(s) de carteira e as listas à vista ignoradas.`);
     console.log(`Pedidos oficiais: ${itens.length} linha(s) importada(s), ${clientesVinculados} cliente(s) vinculado(s) agora, ${clientesNaoEncontrados.length} não encontrado(s), ${clientesClassificados} classificado(s), ${clientesClassifIgnorados} ignorado(s) (relatório mais antigo que o já registrado), ${carteiraRemovida} linha(s) de carteira sem saldo removida(s) - por ${usuario?.email}.`);
     // Daqui pra baixo o relatório JÁ está gravado: falha no rastro ou no aviso não pode

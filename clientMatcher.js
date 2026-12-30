@@ -1,4 +1,5 @@
 const { ErroPermanente } = require('./routes/lib/produtoPorSku');
+const { sqlDocumentoLimpo } = require('./routes/lib/documento');
 
 // Lógica de "achar ou criar cliente" compartilhada entre pedidos.js,
 // levantamentos.js e a importação de faturamento - centralizada aqui pra não
@@ -75,7 +76,7 @@ async function acharOuCriarCliente(client, { cliente_id, nome, documento, codigo
   }
   if (documento) {
     const existing = await client.query(
-      `SELECT id FROM clientes WHERE regexp_replace(documento, '\\D', '', 'g') = regexp_replace($1, '\\D', '', 'g') LIMIT 1`,
+      `SELECT id FROM clientes WHERE ${sqlDocumentoLimpo('documento')} = ${sqlDocumentoLimpo('$1::text')} LIMIT 1`,
       [documento]
     );
     if (existing.rows.length > 0) return existing.rows[0].id;
@@ -115,7 +116,7 @@ async function acharOuCriarCliente(client, { cliente_id, nome, documento, codigo
   }
   if (documento) {
     const porDoc = await client.query(
-      `SELECT id FROM clientes WHERE regexp_replace(documento, '\\D', '', 'g') = regexp_replace($1, '\\D', '', 'g') LIMIT 1`,
+      `SELECT id FROM clientes WHERE ${sqlDocumentoLimpo('documento')} = ${sqlDocumentoLimpo('$1::text')} LIMIT 1`,
       [documento]
     );
     if (porDoc.rows.length > 0) return porDoc.rows[0].id;

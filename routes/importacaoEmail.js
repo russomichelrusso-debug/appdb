@@ -40,6 +40,7 @@ const { acharClientePorNome } = require('../clientMatcher');
 const { ehPedidoBloqueado, ehPedidoAvista, lerPedidoBloqueado, lerPedidoAvista, ehCancelamentoSaldo, lerCancelamentoSaldo,
   remetenteValido, REMETENTE_DO_TIPO, enderecoDoRemetente } = require('./lib/emailCortag');
 const { sqlBloqueioAtivo } = require('./lib/pedidosBloqueados');
+const { esquecerTabela } = require('./lib/cacheTabela');
 const { avisarImportacao } = require('./lib/novidades');
 
 const TAMANHO_MAX_BYTES = 10 * 1024 * 1024;
@@ -271,6 +272,7 @@ async function receberPedidoAvista(p, recebidoEm) {
        cliente_nome = COALESCE(EXCLUDED.cliente_nome, pedidos_pendentes_pagamento.cliente_nome),
        valor = EXCLUDED.valor, atualizado_em = now()`,
     [p.nr_pedido, codigo, p.cliente_nome, p.valor, dia]);
+  esquecerTabela('pedidos_pendentes_pagamento'); // a "Consultar pedido" lê do cache
   const avisar = recente(recebidoEm);
   if (avisar) {
     const cliente = await nomeDoCliente(codigo, p.cliente_nome);

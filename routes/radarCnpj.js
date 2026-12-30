@@ -4,6 +4,7 @@ const router = express.Router();
 const { pool } = require('../db');
 const { validarIdInteiro } = require('../middleware/validarId');
 const { buscarNaBrasilApi } = require('./lib/cnpjBrasilApi');
+const { limparDocumento } = require('./lib/documento');
 const { completarNomesSocios, temSocioAbreviado } = require('./lib/nomesSocios');
 const { telefoneMascarado, completarTelefone } = require('./lib/telefoneMascarado');
 const { statusPreenchimento } = require('./lib/preenchimentoCnpj');
@@ -30,10 +31,6 @@ const radarCnpjLimiter = rateLimit({
 // empresa muda pouco, e assim evitamos bater na API a cada abertura da tela.
 const RADAR_CNPJ_BASE = 'https://radar-cnpj.com';
 const CACHE_MAX_IDADE_DIAS = 30;
-
-function normalizarCnpj(v) {
-  return String(v || '').replace(/\D/g, '');
-}
 
 async function buscarNoRadar(cnpj) {
   const resp = await fetch(`${RADAR_CNPJ_BASE}/api/cnpj/${cnpj}`, { signal: AbortSignal.timeout(8000) });
@@ -246,8 +243,8 @@ async function obterFicha(clienteId, forcarAtualizacao) {
   const cliente = clienteResult.rows[0];
   if (!cliente) { const e = new Error('Cliente não encontrado.'); e.status = 404; throw e; }
 
-  const cnpj = normalizarCnpj(cliente.documento);
-  if (cnpj.length !== 14) { const e = new Error('Cliente sem CNPJ cadastrado (precisa ter 14 dígitos).'); e.status = 400; throw e; }
+  const cnpj = limparDocumento(cliente.documento);
+  if (cnpj.length !== 14) { const e = new Error('Cliente sem CNPJ cadastrado (precisa ter 14 caracteres).'); e.status = 400; throw e; }
 
   const cacheResult = await pool.query('SELECT * FROM cliente_cnpj_ficha WHERE cliente_id = $1', [clienteId]);
   const cache = cacheResult.rows[0] || null;
@@ -319,7 +316,7 @@ async function obterFicha(clienteId, forcarAtualizacao) {
 
 // e.status só vem setado quando o erro foi lançado deliberadamente por
 // obterFicha/buscarFichaNaOrigem com uma mensagem pensada pro usuário ler
-// (ex: "CNPJ precisa ter 14 dígitos") - um erro sem .status é algo
+// (ex: "CNPJ precisa ter 14 caracteres") - um erro sem .status é algo
 // inesperado (ex: banco fora do ar), e nesse caso não expõe e.message cru.
 function respostaDeErro(res, e) {
   console.error(e);
@@ -385,8 +382,8 @@ router.post('/clientes/:id/ficha-cnpj/atualizar', radarCnpjLimiter, async (req, 
 // essencial. Best effort: qualquer falha aqui não deve travar o cadastro
 // manual, então o front-end trata erro como "não preencheu nada".
 router.get('/radar-cnpj/:cnpj', radarCnpjLimiter, async (req, res) => {
-  const cnpj = normalizarCnpj(req.params.cnpj);
-  if (cnpj.length !== 14) return res.status(400).json({ erro: 'CNPJ precisa ter 14 dígitos.' });
+  const cnpj = limparDocumento(req.params.cnpj);
+  if (cnpj.length !== 14) return res.status(400).json({ erro: 'CNPJ precisa ter 14 caracteres.' });
   try {
     const dados = await buscarFichaNaOrigem(cnpj);
     const campos = mapearFicha(dados);
