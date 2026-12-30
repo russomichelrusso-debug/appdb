@@ -300,6 +300,23 @@ async function main() {
     const doApp = trecho(fsC.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'));
     assert(doServidor && doServidor === doApp, 'busca de cliente: o trecho <motor-busca-cliente> do index.html é igual ao de routes/lib/buscaCliente.js');
   }
+  {
+    // CNPJ com letras (Receita, desde 07/2026): 12.ABC.345/01DE-35 é o exemplo oficial
+    const { limparDocumento, formatarDocumento } = require('../routes/lib/documento');
+    const { documentoNormalizado } = require('../routes/contasSalesforce');
+    const { pontuarClienteBusca } = require('../routes/lib/buscaCliente');
+    const casos = { '12abc34501de35': '12.ABC.345/01DE-35', 'CNPJ: 12.ABC.345/01DE-35': '12.ABC.345/01DE-35', '11222333000144': '11.222.333/0001-44',
+      'CPF 123.456.789-01': '123.456.789-01', 'CNPJ/CPF: 123.456.789-01': '123.456.789-01', '12345678901': '123.456.789-01', 'isento': 'isento' };
+    assert(Object.entries(casos).every(([a, b]) => formatarDocumento(a) === b), `CNPJ com letras: formata sem apagar as letras: ${Object.keys(casos).map(formatarDocumento).join(' | ')}`);
+    assert(limparDocumento(null) === '' && documentoNormalizado('12ABC34501DE35') === '12.ABC.345/01DE-35' && documentoNormalizado('1234567000190') === '01.234.567/0001-90',
+      'CNPJ com letras: planilha do Salesforce, e o zero da frente continua voltando no só com números');
+    const cli = { nome: 'LOJA NOVA', documento: '12.ABC.345/01DE-35' };
+    assert(pontuarClienteBusca(cli, '12abc34501de35') === 0 && pontuarClienteBusca(cli, '12.abc.3') === 1 && pontuarClienteBusca(cli, '345/01DE') === 2
+      && pontuarClienteBusca({ nome: 'LOJA', documento: '11.222.333/0001-44' }, '12abc3') === null, 'CNPJ com letras: busca com e sem pontuação');
+    const a = await req('POST', '/api/clientes', { nome: 'LOJA CNPJ LETRAS', documento: '12abc34501de35' });
+    const b = await req('POST', '/api/clientes', { nome: 'LOJA CNPJ LETRAS 2', documento: '12.ABC.345/01DE-35' });
+    assert(a.body.documento === '12.ABC.345/01DE-35' && a.body.id === b.body.id, `CNPJ com letras: cadastra e não duplica: ${JSON.stringify([a.body, b.body])}`);
+  }
   res = await req('GET', '/api/clientes/sync');
   const sincronizado = res.body.clientes.find(c => c.id === 9010);
   assert(
@@ -2991,6 +3008,16 @@ async function main() {
       `consulta: pedidos do ERP dos últimos 60 dias com a situação (${res.status} ${JSON.stringify(c1)})`);
     assert(idAppConsulta && c1 && c1.app && c1.app.id === idAppConsulta && (res.body.app_ligados || []).some(a => a.id === idAppConsulta),
       `consulta: o pedido do app aparece ligado ao do ERP com os mesmos produtos (${JSON.stringify(c1 && c1.app)})`);
+    // à vista: a lista nova vale logo depois da importação e do e-mail (os contadores do Postgres
+    // atrasam ~1 s; sem o esquecerTabela a consulta mostrava a lista antiga)
+    {
+      const fsQ = require('fs');
+      const ler = (f) => fsQ.readFileSync(path.join(__dirname, '..', 'routes', f), 'utf8');
+      const depois = (txt, marca) => txt.slice(txt.indexOf(marca)).slice(0, 1600);
+      assert(/esquecerTabela\('pedidos_pendentes_pagamento'\)/.test(depois(ler('pedidosOficiais.js'), 'relatorio-oficial:gravar-data'))
+        && /esquecerTabela\('pedidos_pendentes_pagamento'\)/.test(depois(ler('importacaoEmail.js'), 'importacao-email:avista')),
+        'consulta: importar o relatório ou receber o e-mail à vista limpa o cache dos pendentes');
+    }
     if (idAppConsulta) await req('DELETE', '/api/pedidos/' + idAppConsulta); // não entra nas contas dos testes seguintes
     authToken = tokenAntesConsulta;
     // série de 7 dígitos (itens avulsos) aparece, mas nunca é ligada ao pedido do app
@@ -5202,7 +5229,7 @@ async function main() {
       ];
       const ctxL = { DB: { products: prods }, normalize: (s) => (s || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() };
       vmL.createContext(ctxL);
-      vmL.runInContext(trecho('// <motor-busca>', '// </motor-busca>') + trecho('// <motor-lista>', '// </motor-lista>'), ctxL);
+      vmL.runInContext(trecho('// <motor-busca-cliente>', '// </motor-busca-cliente>') + trecho('// <motor-busca>', '// </motor-busca>') + trecho('// <motor-lista>', '// </motor-lista>'), ctxL);
       if (!ctxL.linhasDaListaCliente) {
         assert(false, 'lista do cliente: trecho <motor-lista> não encontrado no index.html');
       } else {
@@ -5427,6 +5454,9 @@ async function main() {
         const cnpjs = ctxL.cnpjsDaListaCliente('CORTAG 00.808.396/0005-21\nCNPJ: 09.345.595/0001-91 IE 90429998', ['00808396000521']);
         assert(cnpjs.join() === '09345595000191' && ctxL.clienteDaListaCliente({ cnpjs }, clientesL).cliente.id === 1,
           `lista do cliente: CNPJ da lista acha o cliente e o da Cortag fica de fora: ${cnpjs}`);
+        const comLetras = ctxL.cnpjsDaListaCliente('CNPJ 12.abc.345/01DE-35\nparafuso 1234 56', []);
+        assert(comLetras.join() === '12ABC34501DE35' && ctxL.clienteDaListaCliente({ cnpjs: comLetras }, [{ id: 9, nome: 'X', documento: '12.ABC.345/01DE-35' }]).cliente.id === 9,
+          `lista do cliente: CNPJ com letras acha o cliente: ${comLetras}`);
         const copiado = '[10:30, 28/10/2026] Marcos Silva Mat SJ: bom dia\n[10:31, 28/10/2026] Marcos Silva Mat SJ: batedor argamassa 12';
         const remet = ctxL.remetenteDaListaWhatsapp(copiado);
         const doWhats = ctxL.clienteDaListaCliente({ cnpjs: [], remetente: remet }, clientesL);

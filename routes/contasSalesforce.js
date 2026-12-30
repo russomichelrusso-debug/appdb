@@ -15,22 +15,20 @@
 const { pool, registrarImportacao } = require('../db');
 const { esquecerTabela } = require('./lib/cacheTabela');
 const { limparNomeCliente } = require('../clientMatcher');
+const { formatarDocumento, limparDocumento, sqlDocumentoLimpo } = require('./lib/documento');
 const { classificatorioDaPolitica } = require('./lib/politicaComercial');
 const { proprietarioPrincipal } = require('./lib/contasSalesforce');
 
 const CHAVE_RELATORIO = 'contas_salesforce_relatorio';
 const MAX_CONTAS = 5000;
 const RE_DIA = /^\d{4}-\d{2}-\d{2}$/;
-const soDigitos = (s) => String(s || '').replace(/\D/g, '');
 // CNPJ/CPF sem máscara vem como NÚMERO na planilha e perde o zero da frente
-// ("01234567000190" -> 1234567000190): completa e formata; só 11 ou 14 dígitos
+// ("01234567000190" -> 1234567000190): completa e formata; só CPF (11) ou CNPJ (14, que pode ter letras)
 function documentoNormalizado(texto) {
-  let d = soDigitos(texto);
+  let d = limparDocumento(texto);
   if (d.length === 12 || d.length === 13) d = d.padStart(14, '0');
   else if (d.length === 9 || d.length === 10) d = d.padStart(11, '0');
-  if (d.length === 14) return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
-  if (d.length === 11) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
-  return null;
+  return d.length === 14 || d.length === 11 ? formatarDocumento(d) : null;
 }
 // só "Ativo" e "Inativo" valem; outro texto (vazio, "Prospect"...) fica sem
 // situação: não cria cliente, não entra no placar nem vira "outro vendedor"
@@ -125,7 +123,7 @@ async function importarContasSalesforce(dados, usuario) {
     // for um (filiais com o mesmo nome são clientes diferentes)
     const clientes = await client.query(
       `/* contas-sf:clientes */ SELECT id, nome, codigo_oficial, documento,
-              regexp_replace(coalesce(documento, ''), '\\D', '', 'g') AS doc FROM clientes`);
+              ${sqlDocumentoLimpo("coalesce(documento, '')")} AS doc FROM clientes`);
     const porCodigo = new Map();
     const porDoc = new Map();
     const semChavePorNome = new Map();
@@ -141,7 +139,7 @@ async function importarContasSalesforce(dados, usuario) {
     let documentosNovos = 0;
     const criar = [];
     for (const c of contas) {
-      const doc = soDigitos(c.documento);
+      const doc = limparDocumento(c.documento);
       let cli = porCodigo.get(c.codigo);
       if (!cli && doc.length >= 11) {
         const peloDoc = porDoc.get(doc);

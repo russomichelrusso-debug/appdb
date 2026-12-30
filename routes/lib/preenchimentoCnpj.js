@@ -16,6 +16,7 @@
 // A lógica (rodarRodada) recebe as dependências por parâmetro pra poder ser
 // testada sem banco nem rede - ver test/run_tests.js.
 
+const { sqlDocumentoLimpo } = require('./documento');
 const LIMITE_DIARIO = 40;
 const INTERVALO_MS = 15 * 1000;
 const JANELA = { inicio: 1, fim: 6 }; // hora de Brasília: [01h, 06h)
@@ -110,7 +111,7 @@ const SQL_PENDENTES = `
     LEFT JOIN cliente_cnpj_ficha f ON f.cliente_id = c.id
     LEFT JOIN cnpj_preenchimento_falhas x ON x.cliente_id = c.id
     WHERE f.cliente_id IS NULL
-      AND length(regexp_replace(coalesce(c.documento, ''), '[^0-9]', '', 'g')) = 14
+      AND length(${sqlDocumentoLimpo("coalesce(c.documento, '')")}) = 14
       AND (x.cliente_id IS NULL OR (x.tentativas < $2 AND x.ultima_tentativa < now() - interval '20 hours'))
     UNION ALL
     SELECT c.id, true, 1, NOT (coalesce(f.dados_brutos, '{}'::jsonb) ? 'devedorContumaz'), (c.codigo_oficial IS NULL),
@@ -118,7 +119,7 @@ const SQL_PENDENTES = `
     FROM cliente_cnpj_ficha f
     JOIN clientes c ON c.id = f.cliente_id
     LEFT JOIN cnpj_preenchimento_falhas x ON x.cliente_id = f.cliente_id
-    WHERE length(regexp_replace(coalesce(c.documento, ''), '[^0-9]', '', 'g')) = 14
+    WHERE length(${sqlDocumentoLimpo("coalesce(c.documento, '')")}) = 14
       -- falha de antes da ficha gravada não conta; depois dela, a mesma regra de quem não tem ficha
       AND (x.cliente_id IS NULL OR x.ultima_tentativa < f.atualizado_em
         OR (x.tentativas < $2 AND x.ultima_tentativa < now() - interval '20 hours'))
@@ -173,9 +174,9 @@ function dependenciasReais(pool, obterFicha) {
 async function statusPreenchimento(pool) {
   const r = await pool.query(
     `SELECT
-       (SELECT count(*) FROM clientes c WHERE length(regexp_replace(coalesce(c.documento, ''), '[^0-9]', '', 'g')) = 14) AS com_cnpj,
+       (SELECT count(*) FROM clientes c WHERE length(${sqlDocumentoLimpo("coalesce(c.documento, '')")}) = 14) AS com_cnpj,
        (SELECT count(*) FROM clientes c JOIN cliente_cnpj_ficha f ON f.cliente_id = c.id
-         WHERE length(regexp_replace(coalesce(c.documento, ''), '[^0-9]', '', 'g')) = 14) AS com_ficha,
+         WHERE length(${sqlDocumentoLimpo("coalesce(c.documento, '')")}) = 14) AS com_ficha,
        (SELECT count(*) FROM cnpj_preenchimento_falhas x
          WHERE x.tentativas >= $1 AND NOT EXISTS (SELECT 1 FROM cliente_cnpj_ficha f WHERE f.cliente_id = x.cliente_id)) AS desistidos,
        (SELECT count(*) FROM cliente_cnpj_ficha f

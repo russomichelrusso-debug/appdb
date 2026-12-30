@@ -263,6 +263,7 @@ Responda SOMENTE com um JSON válido neste formato:
 
 const MAX_CANDIDATOS = 40;
 const { CODIGO_SKU_REGEX: CODIGO_CANDIDATO } = require('./lib/vetoresFoto');
+const { limparDocumento } = require('./lib/documento');
 // [{ c, n }] -> limpo; ausente = []; não-lista ou mais de 40 = null. Candidato inválido só sai da lista
 // (não derruba a leitura da etiqueta)
 function candidatosDaEtiqueta(lista) {
@@ -312,7 +313,7 @@ Uma lista só de códigos (ex.: uma coluna "60.863", "61.577"…) também é lis
 
 Ignore cabeçalho, dados de cliente, telefone, endereço, preços, totais, prazo, frete, assinatura e observações nas linhas de produto. Não invente linhas que não estão na imagem.
 
-Se aparecer o CNPJ da loja que fez o pedido/orçamento (não o do fornecedor), devolva em "cnpj" (só números); senão null.
+Se aparecer o CNPJ da loja que fez o pedido/orçamento (não o do fornecedor), devolva em "cnpj" (14 caracteres sem pontuação; os 12 primeiros podem ter letras); senão null.
 
 Responda SOMENTE com um JSON válido neste formato:
 {"itens": [{"texto": "colher de pedreiro 8 cabo madeira", "quantidade": 12, "unidade": "un"}], "cnpj": null}`;
@@ -330,8 +331,8 @@ Responda SOMENTE com um JSON válido neste formato:
     let resultado = null;
     try { resultado = JSON.parse(textoResposta || ''); } catch (e) { }
     if (!resultado) return res.status(502).json({ erro: 'Não deu pra ler a foto agora — tenta de novo.' });
-    // CNPJ da loja (o app sugere o cliente por ele); só 14 dígitos passam
-    const cnpj = String((resultado && resultado.cnpj) || '').replace(/\D/g, '');
+    // CNPJ da loja (o app sugere o cliente por ele); só 14 caracteres passam
+    const cnpj = limparDocumento(resultado && resultado.cnpj);
     res.json({ itens: itensDaRespostaGemini(resultado, new Set(candidatos.map(x => x.c))), cnpj: !etiqueta && cnpj.length === 14 ? cnpj : null });
   } catch (e) {
     console.error('Erro ao ler a imagem:', e.message);

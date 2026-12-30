@@ -1001,7 +1001,7 @@ const SQL_ENTRADA_PEDIDOS_DO_MES = `
   WHERE poi.data_implantacao >= date_trunc('month', ${SQL_HOJE_BRASIL})
     AND length(poi.nr_pedido) <= 6
   GROUP BY poi.nr_pedido, poi.cliente_codigo_oficial
-  ORDER BY data_implantacao DESC, valor DESC NULLS LAST`;
+  ORDER BY data_implantacao DESC, valor DESC NULLS LAST, poi.nr_pedido DESC`;
 
 // Cartão "Fechamento" do Dashboard: objetivo de cada mês do ano (relatório do
 // gerente) × faturado de fato. Só com objetivo importado pro ano de hoje.

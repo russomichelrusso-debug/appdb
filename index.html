@@ -14369,7 +14369,7 @@
           <label for="clientPickerNewNome">Nome</label>
           <input type="text" id="clientPickerNewNome" placeholder="Nome do cliente">
           <label for="clientPickerNewDoc">CNPJ/CPF (opcional)</label>
-          <input type="text" id="clientPickerNewDoc" placeholder="Só números">
+          <input type="text" id="clientPickerNewDoc" placeholder="Com ou sem pontuação" autocapitalize="characters">
           <div id="clientPickerNewDocHint" style="font-size:11px;color:var(--gray);margin:2px 0 10px;"></div>
           <label for="clientPickerNewContato">Contato (opcional)</label>
           <input type="text" id="clientPickerNewContato" placeholder="Telefone/e-mail">
@@ -16841,7 +16841,9 @@
       function cnpjsDaListaCliente(texto, fora) {
         const achados = String(texto || '').match(/\b\d{2}\.?\d{3}\.?\d{3}\s*\/?\s*\d{4}\s*-?\s*\d{2}\b/g) || [];
         const nao = new Set(fora || []);
-        return [...new Set(achados.map(c => c.replace(/\D/g, '')).filter(c => c.length === 14 && !nao.has(c)))];
+        // com letras (desde 07/2026): sem espaço no meio, senão "parafuso 1234 56" virava CNPJ
+        achados.push(...(String(texto || '').match(/\b[0-9A-Z]{2}\.?[0-9A-Z]{3}\.?[0-9A-Z]{3}\/?[0-9A-Z]{4}-?\d{2}\b/gi) || []));
+        return [...new Set(achados.map(limparDocumento).filter(c => c.length === 14 && !nao.has(c)))];
       }
       // De quem é a lista: pelo CNPJ (cliente com esse documento) ou pelo nome de quem mandou no
       // WhatsApp (todas as palavras do "WhatsApp do comprador" cadastrado estão no nome do contato).
@@ -16849,7 +16851,7 @@
       function clienteDaListaCliente(pistas, clientes) {
         const lista = clientes || [];
         for (const cnpj of (pistas && pistas.cnpjs) || []) {
-          const iguais = lista.filter(c => String(c.documento || '').replace(/\D/g, '') === cnpj);
+          const iguais = lista.filter(c => limparDocumento(c.documento) === cnpj);
           if (iguais.length === 1) return { cliente: iguais[0], motivo: 'cnpj' };
         }
         const palavras = (t) => normalize(t).split(/[^a-z0-9]+/).filter(w => w.length >= 3);
@@ -17733,8 +17735,8 @@
       // Formata CNPJ (14 dígitos) ou CPF (11 dígitos) com a pontuação padrão.
       // Valor incompleto ou de outro tamanho volta como veio (sem travar digitação).
       function formatarDocumento(v) {
-        const d = String(v || '').replace(/\D/g, '');
-        if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+        const d = limparDocumento(v); // CNPJ pode ter letras
+        if (d.length === 14) return d.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
         if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
         return String(v || '').trim();
       }
@@ -19988,7 +19990,7 @@
         if (topo) topo.href = urlFichaCnpj(cliente);
         mostrar(false);
         if (!cliente || !cliente.id) return;
-        if (String(cliente.documento || '').replace(/\D/g, '').length !== 14) return; // só CNPJ tem ficha
+        if (limparDocumento(cliente.documento).length !== 14) return; // só CNPJ tem ficha
         if (!FICHA_CNPJ_INFO.has(cliente.id)) {
           try {
             const r = await apiFetch(`/api/clientes/${cliente.id}/ficha-cnpj/existe`);
@@ -22989,7 +22991,7 @@
       // disso (cliente sem CNPJ válido, sem ficha ainda, ou offline).
       async function buscarEnderecoClienteParaPdf(cliente) {
         if (!cliente || !cliente.id) return null;
-        const doc = String(cliente.documento || '').replace(/\D/g, '');
+        const doc = limparDocumento(cliente.documento);
         if (doc.length !== 14) return null; // só CNPJ tem ficha (CPF não)
         try {
           const { ficha } = await apiFetch(`/api/clientes/${cliente.id}/ficha-cnpj`);
@@ -23171,7 +23173,7 @@
         if (cliente) {
           const linhas = [];
           linhas.push([{ content: 'Cliente', styles: { fontStyle: 'bold' } }, { content: cliente.nome, colSpan: 3 }]);
-          const doc14 = String(cliente.documento || '').replace(/\D/g, '');
+          const doc14 = limparDocumento(cliente.documento);
           if (doc14) {
             const linha = [{ content: 'CNPJ', styles: { fontStyle: 'bold' } }, { content: formatarDocumento(cliente.documento) }];
             if (state.paymentTerm) linha.push({ content: 'Cond. Pagto.', styles: { fontStyle: 'bold' } }, { content: rotuloPrazoComDesconto() });
@@ -24680,6 +24682,12 @@
       // Mesmo motor da busca do servidor (routes/lib/buscaCliente.js - o trecho
       // abaixo é cópia igual, conferida pelo test/run_tests.js).
       // <motor-busca-cliente>
+      // CNPJ/CPF sem pontuação. Desde 07/2026 o CNPJ pode ter letras nas 12 primeiras posições (os 2
+      // verificadores são números): com a forma de CNPJ as letras ficam, em maiúsculas; senão, só os números.
+      function limparDocumento(v) {
+        const t = String(v == null ? '' : v).replace(/[^0-9A-Za-z]/g, '').toUpperCase().replace(/^(CNPJ|CPF)+/, '');
+        return /^[0-9A-Z]{12}\d{2}$/.test(t) ? t : String(v == null ? '' : v).replace(/\D/g, '');
+      }
       // Cliente: { nome, documento, codigo_oficial, nome_fantasia, municipio }.
       // Sem acento, minúsculo, pontuação vira espaço ("MATS. P/ CONSTR." = "mats p constr").
       function textoBuscaCliente(s) {
@@ -24756,11 +24764,20 @@
         if (!q) return null;
         const digitos = String(busca).replace(/\D/g, '');
         const cod = textoBuscaCliente(c.codigo_oficial);
-        const doc = String(c.documento || '').replace(/\D/g, '');
+        const doc = limparDocumento(c.documento);
         if (/^[\d\s.\-/]+$/.test(String(busca).trim()) && digitos.length >= 2) {
           if (cod === digitos || doc === digitos) return 0;
           if (cod.startsWith(digitos) || (digitos.length >= 3 && doc.startsWith(digitos))) return 1;
           if (digitos.length >= 4 && doc.includes(digitos)) return 2;
+        }
+        // CNPJ com letras: o que foi digitado, sem pontuação ("12.abc.345" = "12ABC345")
+        if (/[A-Z]/.test(doc) && /\d/.test(busca)) {
+          const alfa = String(busca).replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+          if (alfa.length >= 4 && /[A-Z]/.test(alfa)) {
+            if (doc === alfa) return 0;
+            if (doc.startsWith(alfa)) return 1;
+            if (doc.includes(alfa)) return 2;
+          }
         }
         const nome = textoBuscaCliente(c.nome);
         const fantasia = textoBuscaCliente(c.nome_fantasia);
@@ -25704,7 +25721,7 @@
         let clientPickerNewDocDebounce = null;
         document.getElementById('clientPickerNewDoc').addEventListener('input', (e) => {
           clearTimeout(clientPickerNewDocDebounce);
-          const cnpj = e.target.value.replace(/\D/g, '');
+          const cnpj = limparDocumento(e.target.value);
           const hint = document.getElementById('clientPickerNewDocHint');
           if (cnpj.length !== 14) { hint.textContent = ''; return; }
           clientPickerNewDocDebounce = setTimeout(() => autopreencherPorCnpj(cnpj), 400);
@@ -25888,7 +25905,6 @@
       function normalizarNomeCliente(n) {
         return (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim().replace(/\s+/g, ' ');
       }
-      function somenteDigitos(s) { return (s || '').replace(/\D/g, ''); }
 
       async function analisarIntegridadeClientes(referencia) {
         const todos = await apiTodosClientes();
@@ -25899,10 +25915,10 @@
 
         // 1) clientes com o CNPJ da própria Cortag (bug antigo da extração de PDF)
         todos.forEach(c => {
-          if (somenteDigitos(c.documento) === CORTAG_CNPJ_DIGITS) {
+          if (limparDocumento(c.documento) === CORTAG_CNPJ_DIGITS) {
             const cnpjCorreto = mapaReferencia.get(normalizarNomeCliente(c.nome)) || null;
             const jaExisteComCnpjCerto = cnpjCorreto
-              ? todos.find(o => o.id !== c.id && somenteDigitos(o.documento) === somenteDigitos(cnpjCorreto))
+              ? todos.find(o => o.id !== c.id && limparDocumento(o.documento) === limparDocumento(cnpjCorreto))
               : null;
             problemas.push({ tipo: 'cnpj_cortag', cliente: c, cnpjCorreto, mesclarCom: jaExisteComCnpjCerto || null });
           }
@@ -25961,7 +25977,7 @@
               } else if (p.tipo === 'duplicado_nome') {
                 // mantém o que já tem um CNPJ válido (não vazio, não o da Cortag); se
                 // mais de um qualificar, mantém o primeiro e avisa pra conferir
-                const candidatos = p.clientes.filter(c => c.documento && somenteDigitos(c.documento) !== CORTAG_CNPJ_DIGITS);
+                const candidatos = p.clientes.filter(c => c.documento && limparDocumento(c.documento) !== CORTAG_CNPJ_DIGITS);
                 const manter = candidatos[0] || p.clientes[0];
                 const remover = p.clientes.filter(c => c.id !== manter.id);
                 for (const r of remover) {
@@ -27957,7 +27973,7 @@
         return t ? t.nome : String(nomeNoRelatorio || '');
       }
       function abrirRastreio(cliente, nf, nomeTransportadora) {
-        const cnpjDigitos = String((cliente && cliente.documento) || '').replace(/\D/g, '');
+        const cnpjDigitos = limparDocumento(cliente && cliente.documento);
         const transp = acharTransportadora(nomeTransportadora);
         document.getElementById('rastreioTransportadora').textContent = nomeTransportadora
           ? `Transportadora: ${nomeTransportadora}` : 'Transportadora não informada no relatório.';
@@ -35658,9 +35674,9 @@
         // CNPJ da própria Cortag (que aparece antes, no cabeçalho do documento)
         const idxCliente = texto.search(/Cliente\s*:/i);
         const textoBusca = idxCliente >= 0 ? texto.slice(idxCliente) : texto;
-        const rotulado = textoBusca.match(/CNPJ(?:\s*\/\s*CPF)?\s*:?\s*(\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})/i);
+        const rotulado = textoBusca.match(/CNPJ(?:\s*\/\s*CPF)?\s*:?\s*([0-9A-Z]{2}\.?[0-9A-Z]{3}\.?[0-9A-Z]{3}\/?[0-9A-Z]{4}-?\d{2})\b/i);
         if (rotulado) return rotulado[1];
-        const generico = textoBusca.match(/\b(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})\b/);
+        const generico = textoBusca.match(/\b([0-9A-Z]{2}\.[0-9A-Z]{3}\.[0-9A-Z]{3}\/[0-9A-Z]{4}-\d{2})\b/i);
         return generico ? generico[1] : null;
       }
       function extrairDataEmissaoPdf(texto) {
@@ -38369,7 +38385,7 @@
         const etiqueta = modo === 'etiqueta';
         const corpo = etiqueta ? { imagens, modo, candidatos } : { imagens };
         const r = await apiFetch('/api/assistente/itens-da-imagem', { method: 'POST', body: JSON.stringify(corpo), signal });
-        const cnpj = !etiqueta && r && /^\d{14}$/.test(r.cnpj || '') && r.cnpj !== CORTAG_CNPJ_DIGITS ? r.cnpj : null;
+        const cnpj = !etiqueta && r && /^[0-9A-Z]{12}\d{2}$/.test(r.cnpj || '') && r.cnpj !== CORTAG_CNPJ_DIGITS ? r.cnpj : null;
         const lidos = r && Array.isArray(r.itens) ? r.itens : [];
         const itens = lidos.map(it => {
           const l = linhaDaImagemLista(etiqueta ? { ...it, quantidade: 1, unidade: null } : it);

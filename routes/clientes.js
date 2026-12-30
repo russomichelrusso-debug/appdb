@@ -10,6 +10,7 @@ const { sqlChaveEndereco } = require('./lib/geocodificacao');
 const { clientesDeOutroVendedor } = require('./lib/contasSalesforce');
 const { normalizarTelefoneBr, normalizarEmails } = require('./lib/contatosCliente');
 const { ordenarClientesPorBusca } = require('./lib/buscaCliente');
+const { formatarDocumento, limparDocumento, sqlDocumentoLimpo } = require('./lib/documento');
 const { clientesComDescontoCortadores } = require('./lib/campanhaCortadores');
 const { sqlFaturadoDeFato } = require('./lib/faturadoDeFato');
 
@@ -21,18 +22,6 @@ router.use((req, res, next) => {
   if (req.method !== 'GET') res.on('finish', () => { if (res.statusCode < 400) esquecerTabela('clientes'); });
   next();
 });
-
-// Formata CNPJ (14 dígitos) ou CPF (11 dígitos) com a pontuação padrão -
-// mesma regra usada no formulário de cliente novo (index.html). Aplicada
-// aqui também nos caminhos de escrita que não passam por esse formulário
-// (import em lote, correção administrativa), pra não gravar documento sem
-// pontuação por esses caminhos.
-function formatarDocumento(v) {
-  const d = String(v || '').replace(/\D/g, '');
-  if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
-  if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
-  return String(v || '').trim();
-}
 
 // Busca clientes por nome ou documento - usado pelo app pra autocompletar
 // "qual cliente é esse" ao salvar um levantamento ou pedido.
@@ -196,10 +185,10 @@ router.post('/', async (req, res) => {
   const documentoFormatado = documento ? formatarDocumento(documento) : null;
   try {
     if (documentoFormatado) {
-      // compara só os dígitos - sem isso, "12345678000199" e
+      // compara sem pontuação - sem isso, "12345678000199" e
       // "12.345.678/0001-99" eram tratados como clientes diferentes.
       const existing = await pool.query(
-        `SELECT * FROM clientes WHERE regexp_replace(documento, '\\D', '', 'g') = regexp_replace($1, '\\D', '', 'g')`,
+        `SELECT * FROM clientes WHERE ${sqlDocumentoLimpo('documento')} = ${sqlDocumentoLimpo('$1::text')}`,
         [documentoFormatado]
       );
       if (existing.rows.length > 0) return res.json(existing.rows[0]);
@@ -477,8 +466,7 @@ router.post('/mesclar', async (req, res) => {
     // oficial: só passam quando o mantido fica com o CNPJ/código do removido (senão seriam de
     // outra empresa). Sem isso o CASCADE apagava e o card ficava sem "Oficial do ERP", regime,
     // devedor contumaz e Waze até a próxima planilha ou a rodada da madrugada (auditoria 11/2026).
-    const digitos = (d) => String(d || '').replace(/\D/g, '');
-    const herdaCnpj = !!removerInfo.documento && (!manterInfo.documento || digitos(manterInfo.documento) === digitos(removerInfo.documento));
+    const herdaCnpj = !!removerInfo.documento && (!manterInfo.documento || limparDocumento(manterInfo.documento) === limparDocumento(removerInfo.documento));
     const herdaCodigo = !!removerInfo.codigo_oficial && (!manterInfo.codigo_oficial || manterInfo.codigo_oficial === removerInfo.codigo_oficial);
     const movidos = new Set();
     for (const tabela of ['recompra_adiamentos', 'reativacao_adiamentos', 'reativacao_alvos',
